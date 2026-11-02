@@ -1,0 +1,21 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/storeCategory
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: Beautiful foldable phones
+      description: ""
+      disabled: false
+    - type: text
+      key: description
+      value: أجهزة ذكية تتميز بشاشات مرنة مصنوعة من تقنيات حديثة مثل (OLED) أو (AMOLED)، تتيح طي الجهاز لتوفير شاشة بحجم جهاز لوحي أو تقليص حجم الهاتف لسهولة حمله في الجيب
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: abUhIDaOUa66GVvWZdKTbyGSvcxn3lHFxmXUFy2F6ff7e338
+order: 1000

@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/paymeth
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: Yad0SkcG3PKmnFlXEjAadMz5b6iuE1qn8PgXpZ8L2dee6130
+order: 1000

@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/products?filter[category_id]=1&filter[brand_id]=1&filter[is_active]=trueش
+method: GET
+queryParams:
+  filter[category_id]: "1"
+  filter[brand_id]: "1"
+  filter[is_active]: trueش
+order: 2000

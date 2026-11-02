@@ -1,0 +1,26 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/Cartuser
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: user_id
+      value: "11"
+      description: ""
+      disabled: false
+    - type: text
+      key: product_variant_id
+      value: "4"
+      description: ""
+      disabled: false
+    - type: text
+      key: quantity
+      value: "75"
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: KAGR7huDvR5lrVJ0jFmnLRwQSXuKkrT1nQtR3BA764eb56e5
+order: 2000

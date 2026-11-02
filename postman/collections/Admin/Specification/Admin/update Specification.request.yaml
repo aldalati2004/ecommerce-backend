@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/Specification/2
+method: PUT
+auth:
+  type: bearer
+  credentials:
+    token: Qup0kqsSDvOOjZsBX59dpGTO2oN6hnS7RPcfO9kub668a0e2
+order: 4000

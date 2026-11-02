@@ -1,0 +1,21 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/Admininventory
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: product_variant_id
+      value: "2"
+      description: ""
+      disabled: false
+    - type: text
+      key: quantity
+      value: "120"
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: YiYl3LDUYtozK1xqNjuCakGZkAAFiy7lQVFO1U7Kd9725523
+order: 3000

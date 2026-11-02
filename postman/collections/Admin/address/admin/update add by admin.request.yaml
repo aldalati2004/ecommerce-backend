@@ -1,0 +1,21 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/updateAdressByAdmin/3/admin
+method: PUT
+body:
+  type: formdata
+  content:
+    - type: text
+      key: city
+      value: Damaccus
+      description: ""
+      disabled: false
+    - type: text
+      key: address_line
+      value: "50010"
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: WzyEBkzJLqqbiZhgORWxoQV7eEGhSIHYulbxPMwC69b49e62
+order: 3000

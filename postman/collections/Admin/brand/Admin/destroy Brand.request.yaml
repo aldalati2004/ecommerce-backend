@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/destroyBrand/3
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: U9qZ4f97e2pwKTEYtVzseEylgpcMnGb2R8HmsDx93a1fc25a
+order: 3000

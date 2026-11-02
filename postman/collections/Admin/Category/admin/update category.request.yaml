@@ -1,0 +1,16 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/updateCategory/1
+method: PUT
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: Foldable phones
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: abUhIDaOUa66GVvWZdKTbyGSvcxn3lHFxmXUFy2F6ff7e338
+order: 2000

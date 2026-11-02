@@ -1,0 +1,36 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/addressuser
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: user_id
+      value: "12"
+      description: ""
+      disabled: true
+    - type: text
+      key: address_line
+      value: tree street
+      description: ""
+      disabled: false
+    - type: text
+      key: city
+      value: Doma
+      description: ""
+      disabled: false
+    - type: text
+      key: country
+      value: Syria
+      description: ""
+      disabled: false
+    - type: text
+      key: postal_code
+      value: "00201"
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: FCk6fSrhHquhf18PEaBLO7XBdzDjzJFyeTOTbyfAed4e54c9
+order: 2000

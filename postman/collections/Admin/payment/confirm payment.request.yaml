@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/payments/11/confirm
+method: PATCH
+auth:
+  type: bearer
+  credentials:
+    token: KyC2MmRBZ0deLjGABy9OFItwbWFPzUrK3fU9pzj293e99f53
+order: 3000

@@ -1,0 +1,27 @@
+$kind: http-request
+url: http://127.0.0.1:8000/register
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: f_name
+      value: ali
+      description: ""
+      disabled: false
+    - type: text
+      key: l_name
+      value: ali
+      description: ""
+      disabled: false
+    - type: text
+      key: email
+      value: ali1@gmail.com
+      description: ""
+      disabled: false
+    - type: text
+      key: phone
+      value: "0909090909"
+      description: ""
+      disabled: false
+order: 1000

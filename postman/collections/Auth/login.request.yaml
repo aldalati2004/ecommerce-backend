@@ -1,0 +1,22 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/login
+method: POST
+headers:
+  - key: Accept
+    value: json
+    disabled: true
+    description: ""
+body:
+  type: formdata
+  content:
+    - type: text
+      key: email
+      value: admin@gmail.com
+      description: ""
+      disabled: false
+    - type: text
+      key: password
+      value: "11111111"
+      description: ""
+      disabled: false
+order: 2000

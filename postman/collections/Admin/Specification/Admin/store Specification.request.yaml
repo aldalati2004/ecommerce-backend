@@ -1,0 +1,16 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/AdminSpecification
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: Storage
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: Qup0kqsSDvOOjZsBX59dpGTO2oN6hnS7RPcfO9kub668a0e2
+order: 3000

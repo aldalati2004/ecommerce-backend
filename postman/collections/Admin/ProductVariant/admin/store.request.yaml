@@ -1,0 +1,26 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/storevariant
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: product_id
+      value: "1"
+      description: ""
+      disabled: false
+    - type: text
+      key: sku
+      value: IPHONE-17-PRO-512GB
+      description: ""
+      disabled: false
+    - type: text
+      key: price
+      value: "1800"
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: 6AENzM1aOJpb98e29ppOyvxbXqvuhq7YkDyyk3aea78180e7
+order: 3000

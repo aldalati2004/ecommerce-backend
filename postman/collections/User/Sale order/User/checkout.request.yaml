@@ -1,0 +1,26 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/saleOrder
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: address_id
+      value: "7"
+      description: ""
+      disabled: false
+    - type: text
+      key: shipping_method_id
+      value: "4"
+      description: ""
+      disabled: false
+    - type: text
+      key: user_id
+      value: "11"
+      description: ""
+      disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: 7pzyGdw42a3zSRJgIWsTgNqD2i8tCYP5aOl0JBKX97750ff7
+order: 2000

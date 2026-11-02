@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/shAddressAdmin
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: wSDRc9xDXCrzPiptN8Drrxvm0aGZcNp1UDwCWtAy019dc215
+order: 1000

@@ -1,0 +1,5 @@
+$kind: http-request
+name: product/{Pro_id}/variant/{var_id}
+url: http://127.0.0.1:8000/api/publicproductVariants/1/variant/5
+method: GET
+order: 2000

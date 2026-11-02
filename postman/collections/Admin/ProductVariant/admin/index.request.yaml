@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/showVariant
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: 6AENzM1aOJpb98e29ppOyvxbXqvuhq7YkDyyk3aea78180e7
+order: 1000

@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/my-orders
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: GhCVlr7YU8pinWwxdV5B2UalhaBzdbfGBhOaQzipc24c3b0f
+order: 1000

@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/delAdressByAdmin/2/admin
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: NocZZwvrl22Uu1euJus7j2IGPIi5EF3kRVokIPiM7ecf6115
+order: 4000

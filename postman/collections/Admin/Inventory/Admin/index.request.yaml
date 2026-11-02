@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/Admininventories
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: YiYl3LDUYtozK1xqNjuCakGZkAAFiy7lQVFO1U7Kd9725523
+order: 1000

@@ -1,0 +1,16 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/addressuser/3
+method: PUT
+body:
+  type: formdata
+  content:
+    - type: text
+      key: city
+      value: Aleppo
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: WzyEBkzJLqqbiZhgORWxoQV7eEGhSIHYulbxPMwC69b49e62
+order: 3000

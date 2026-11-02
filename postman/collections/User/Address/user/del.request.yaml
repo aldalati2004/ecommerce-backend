@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/addressuser/6
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: VH9ZjmwD9iUlhnkt3UJtW0nmGgVBvtqge188muhW57e8dbc3
+order: 4000

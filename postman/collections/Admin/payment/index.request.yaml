@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/payments
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: 40TMngokUJbWBNgIJE2q2bnnMznwhw53qRNcgb1H1869d11f
+order: 1000

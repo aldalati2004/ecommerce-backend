@@ -1,0 +1,16 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/updateBrand/1
+method: PUT
+body:
+  type: formdata
+  content:
+    - type: text
+      key: description
+      value: الماركة العالمية الرائدة في صياغة مستقبل التكنولوجيا، الفخامة، والأمان المطلق.
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: M0jksZQNnZHzViHuaipV844y7aloRNV1JFXJlGPWddb8a725
+order: 2000

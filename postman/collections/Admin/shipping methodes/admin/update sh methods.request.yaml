@@ -1,0 +1,16 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/updateSHMethByAdmin/1/admin
+method: PUT
+body:
+  type: formdata
+  content:
+    - type: text
+      key: cost
+      value: "1.5"
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: SIc1iVLEb3ufAvJAjgzGHNsQEk4nVBTfk6hxNlSwa80865ab
+order: 2000

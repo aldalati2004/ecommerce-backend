@@ -1,0 +1,36 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/storeAddressAdmin/11/address
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: user_id
+      value: "11"
+      description: ""
+      disabled: false
+    - type: text
+      key: address_line
+      value: alkornish street
+      description: ""
+      disabled: false
+    - type: text
+      key: city
+      value: Homs
+      description: ""
+      disabled: false
+    - type: text
+      key: country
+      value: Syria
+      description: ""
+      disabled: false
+    - type: text
+      key: postal_code
+      value: "05020"
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: wSDRc9xDXCrzPiptN8Drrxvm0aGZcNp1UDwCWtAy019dc215
+order: 2000

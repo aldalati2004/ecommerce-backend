@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/addressuser
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: nhkWGUel72JTKcockjsGUMgAZcfXd6uE9WECtoordf7d59ce
+order: 1000

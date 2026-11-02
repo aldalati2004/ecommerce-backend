@@ -1,0 +1,26 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/storeShippingMByAdmin
+method: POST
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: Express Shipping
+      description: ""
+      disabled: false
+    - type: text
+      key: cost
+      value: "1.0"
+      description: ""
+      disabled: false
+    - type: text
+      key: estimated_days
+      value: "1"
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: 83tUG3PsilYINmIPUzKsyFfft88dYjeqLoDBv6MI2cda8016
+order: 1000

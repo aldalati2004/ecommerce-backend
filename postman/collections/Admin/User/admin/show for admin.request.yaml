@@ -1,0 +1,21 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/userAdmin?filter[role]=user
+method: GET
+queryParams:
+  - key: filter[role]
+    value: user
+    disabled: false
+    description: ""
+body:
+  type: formdata
+  content:
+    - type: text
+      key: ""
+      value: ""
+      description: ""
+      disabled: true
+auth:
+  type: bearer
+  credentials:
+    token: VW3zomvF5bXDVk3cc8KAlEdiwwwI6t9qDlnwi24S74574327
+order: 2000

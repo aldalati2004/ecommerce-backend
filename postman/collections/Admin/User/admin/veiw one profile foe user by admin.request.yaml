@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/userAdmin
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: KyC2MmRBZ0deLjGABy9OFItwbWFPzUrK3fU9pzj293e99f53
+order: 1000

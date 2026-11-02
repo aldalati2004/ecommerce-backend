@@ -1,0 +1,26 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/storeBrand
+method: POST
+queryParams:
+  - key: ""
+    value: null
+    disabled: true
+    description: ""
+body:
+  type: formdata
+  content:
+    - type: text
+      key: name
+      value: apple
+      description: ""
+      disabled: false
+    - type: text
+      key: description
+      value: "متخصصة بالالكترونيات الحديثة "
+      description: ""
+      disabled: false
+auth:
+  type: bearer
+  credentials:
+    token: LAD6Nu2EMx3qET4ADQrPsiTEZnk1u5ElsOSTp0l4d309de71
+order: 1000

@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://127.0.0.1:8000/api/test-permission
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: O1QljAjhHS39Pc6VuTPIvyrMUTAKN7I8v6kafHMo639c3ebf
+order: 3000
