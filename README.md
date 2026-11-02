@@ -1,58 +1,245 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# E-Commerce Backend API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A RESTful API for an e-commerce application, developed using Laravel and PostgreSQL.
 
-## About Laravel
+The project handles the main operations of an online store, including user authentication, product management, inventory, shopping carts, orders, invoices, and payment-related operations.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+The backend is designed to be consumed by a separate Flutter application.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Technologies
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- PHP 8.3+
+- Laravel 13
+- PostgreSQL
+- Laravel Sanctum
+- Spatie Laravel Permission
+- Spatie Laravel Query Builder
+- Postman
 
-## Learning Laravel
+## Application Features
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### Authentication and Access Control
+- User registration, login, and logout.
+- Token-based authentication using Laravel Sanctum.
+- Role and permission management using Spatie Laravel Permission.
+- Separate access permissions for administrators and regular users.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### Users and Addresses
+- User profile management.
+- Administrative user management.
+- Address management for users and administrators.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### Products and Catalog
+- Product, category, and brand management.
+- Product variants with individual SKUs and prices.
+- Product image uploads and management.
+- Product specifications and variant-specific values.
+- Public endpoints for browsing catalog data.
 
-## Agentic Development
+### Inventory
+- Inventory management for product variants.
+- Stock quantity updates.
+- Stock validation during cart and checkout operations.
+- Database locking during stock operations.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### Shopping Cart
+- User cart management.
+- Adding, updating, and removing cart items.
+- Quantity and stock validation.
+- Administrative access to cart records.
 
-```bash
-composer require laravel/boost --dev
+### Orders and Invoices
+- Checkout and order creation.
+- Order items management.
+- Invoice generation during checkout.
+- User access to personal orders and invoices.
+- Administrative order management.
 
-php artisan boost:install
+### Payments and Shipping
+- Payment methods management.
+- Payment record creation and administrative operations.
+- Shipping methods management.
+- Public access to available payment and shipping methods.
+
+## Implementation Details
+
+The application uses Laravel's Eloquent ORM for database operations and relationships.
+
+Other implementation details include:
+
+- Form Request classes for input validation.
+- API Resources for controlling JSON response structures.
+- Eager loading to reduce unnecessary database queries.
+- Pagination for listing endpoints.
+- Filtering, searching, and sorting using Spatie Query Builder.
+- Soft deletes for selected models.
+- Database transactions during checkout.
+- Row-level locking for inventory operations.
+- PostgreSQL `ILIKE` queries for case-insensitive searching.
+- Partial unique indexes for selected records with soft deletes.
+
+## Project Structure
+
+```text
+app/
+├── Http/
+│   ├── Controllers/
+│   │   ├── Admin/
+│   │   ├── Auth/
+│   │   ├── Public/
+│   │   └── User/
+│   ├── Requests/
+│   └── Resources/
+└── Models/
+
+database/
+├── migrations/
+└── seeders/
+
+routes/
+├── api.php
+├── auth.php
+├── admin.php
+├── public.php
+└── user.php
+
+postman/
+└── collections/
+    ├── Admin/
+    ├── Auth/
+    ├── User/
+    └── guest/
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Database
 
-## Contributing
+PostgreSQL is used as the primary database.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+The main database entities cover:
 
-## Code of Conduct
+- Users and Addresses
+- Products, Categories, and Brands
+- Product Variants and Product Images
+- Specifications and Variant Specifications
+- Inventory
+- Carts and Cart Items
+- Sale Orders and Sale Order Items
+- Invoices and Payments
+- Payment Methods and Shipping Methods
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Foreign key constraints maintain relationships between records. Soft deletes are used where required, with partial unique indexes on selected tables to enforce uniqueness among non-deleted records.
 
-## Security Vulnerabilities
+## Installation
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Requirements
 
-## License
+- PHP 8.3 or later
+- Composer
+- PostgreSQL
+- PHP PostgreSQL extension (`pdo_pgsql`)
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/RadoanAlDalati/laravel-ecommerce-api.git
+cd laravel-ecommerce-api
+```
+
+### 2. Install dependencies
+
+```bash
+composer install
+```
+
+### 3. Configure the environment
+
+Copy `.env.example` to `.env`.
+
+**Windows PowerShell:**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+**Linux / macOS:**
+
+```bash
+cp .env.example .env
+```
+
+Configure the PostgreSQL connection in `.env`:
+
+```env
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=ecommerce
+DB_USERNAME=your_username
+DB_PASSWORD=your_password
+```
+
+Create the database in PostgreSQL before proceeding.
+
+### 4. Generate the application key
+
+```bash
+php artisan key:generate
+```
+
+### 5. Run migrations and seeders
+
+```bash
+php artisan migrate
+php artisan db:seed
+```
+
+### 6. Link the public storage directory
+
+```bash
+php artisan storage:link
+```
+
+### 7. Start the development server
+
+```bash
+php artisan serve
+```
+
+The API will be available at:
+
+```text
+http://127.0.0.1:8000
+```
+
+## API Testing
+
+Postman collections are included in the repository.
+
+They are organized into the following groups:
+
+- Authentication
+- Admin
+- User
+- Guest / Public
+
+Import the collections into Postman and configure the base URL and authentication token before sending requests.
+
+## Known Limitations
+
+- The checkout process currently uses a predefined payment method ID.
+- Payment functionality is not fully integrated.
+- Multi-currency support has not been implemented.
+- Order status management is limited.
+- Shipping and delivery status tracking is not implemented.
+
+## Frontend
+
+The Flutter application is maintained separately. This repository contains the backend API only.
+
+## Author
+
+**Radoan Al-Dalati**
+
+GitHub: [RadoanAlDalati](https://github.com/RadoanAlDalati)
+
+Repository: [laravel-ecommerce-api](https://github.com/RadoanAlDalati/laravel-ecommerce-api)
