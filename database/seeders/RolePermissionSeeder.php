@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use App\Models\User;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -56,7 +55,6 @@ class RolePermissionSeeder extends Seeder
             'view payment',
             'confirm payment',
 
-
             'view variantProducts',
             'add variantProducts',
             'update variantProducts',
@@ -78,7 +76,13 @@ class RolePermissionSeeder extends Seeder
 
             'view carts',
 
-            'view saleOrder'
+            'view saleOrder',
+            'update saleOrder',
+
+            'view invoices',
+
+            'view currencies',
+            'manage currencies',
 
         ];
 
@@ -113,11 +117,8 @@ class RolePermissionSeeder extends Seeder
         $admin->syncPermissions($adminPermissions);
         $userRole->syncPermissions($userPermissions);
 
-        $adminUser = User::where('email', 'admin@gmail.com')->first();
-
-        if ($adminUser) {
-            $adminUser->syncRoles([$admin]);
-        }
+        Role::findOrCreate('super_admin', 'web');
+        \App\Support\BranchStaff::syncPermissions();
 
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
     }

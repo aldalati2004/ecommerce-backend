@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\PaymentMethods;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdatePaymentMethodRequest extends FormRequest
@@ -16,7 +15,8 @@ class UpdatePaymentMethodRequest extends FormRequest
     {
         return [
             'name' => 'sometimes|string',
-            'description' => 'sometimes|nullable|String'
+            'description' => 'sometimes|nullable|String',
+            'is_active' => 'sometimes|boolean',
         ];
     }
 }

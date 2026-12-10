@@ -1,11 +1,12 @@
 <?php
 
 namespace App\Http\Requests\ProductImage;
+
+use App\Support\StoreContext;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreProductImageRequest extends FormRequest
 {
-
     public function authorize(): bool
     {
         return true;
@@ -17,7 +18,7 @@ class StoreProductImageRequest extends FormRequest
             'product_id' => [
                 'required',
                 'integer',
-                'exists:products,id',
+                StoreContext::exists('products')->whereNull('deleted_at'),
             ],
             'is_primary' => 'sometimes|boolean',
 
@@ -27,7 +28,6 @@ class StoreProductImageRequest extends FormRequest
                 'mimes:jpg,jpeg,png,webp',
                 'max:2048',
             ],
-
 
         ];
     }

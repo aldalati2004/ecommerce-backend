@@ -6,7 +6,6 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StorePaymentMethodRequest extends FormRequest
 {
-    
     public function authorize(): bool
     {
         return true;
@@ -15,8 +14,9 @@ class StorePaymentMethodRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name'=>'required|string',
-            'description'=>'nullable|string'
+            'name' => 'required|string',
+            'description' => 'nullable|string',
+            'is_active' => 'sometimes|boolean',
         ];
     }
 }

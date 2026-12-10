@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Product;
 use App\Models\productVariant;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class ProductVariantSeeder extends Seeder
@@ -43,7 +42,7 @@ class ProductVariantSeeder extends Seeder
             ],
         ];
 
-        foreach($variants as $data){
+        foreach ($variants as $data) {
             $product = Product::where('name', $data['product'])->firstOrFail();
             productVariant::firstOrCreate(
                 ['sku' => $data['sku']],

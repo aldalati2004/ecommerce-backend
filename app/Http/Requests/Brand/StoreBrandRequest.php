@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Brand;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreBrandRequest extends FormRequest
@@ -12,12 +11,11 @@ class StoreBrandRequest extends FormRequest
         return true;
     }
 
-
     public function rules(): array
     {
         return [
             'name' => 'required|string|max:255',
-            'description' => 'nullable|string'
+            'description' => 'nullable|string',
         ];
     }
 }

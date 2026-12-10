@@ -13,14 +13,14 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users');
             $table->foreignId('address_id')->constrained('addresses');
             $table->foreignId('shipping_method_id')->constrained('shipping_methods');
-            $table->enum('status',['pending','shipped','delivered','cancelled'])->default('pending');
-            $table->decimal('shipping_cost',10,2)->default(0);
-            $table->decimal('total',10,2);
+            $table->enum('status', ['pending', 'shipped', 'delivered', 'cancelled'])->default('pending');
+            $table->decimal('shipping_cost', 10, 2)->default(0);
+            $table->decimal('total', 10, 2);
             $table->softDeletes();
             $table->timestamps();
         });
     }
-    
+
     public function down(): void
     {
         Schema::dropIfExists('sale_orders');

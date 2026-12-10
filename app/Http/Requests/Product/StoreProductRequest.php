@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Product;
 
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Support\StoreContext;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreProductRequest extends FormRequest
@@ -15,11 +15,11 @@ class StoreProductRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'category_id' => 'required|integer|exists:categories,id',
-            'brand_id' => 'required|integer|exists:brands,id',
-            'name' => 'required|unique:products,name|string|max:255',
+            'category_id' => ['required', 'integer', StoreContext::exists('categories')->whereNull('deleted_at')],
+            'brand_id' => ['required', 'integer', StoreContext::exists('brands')->whereNull('deleted_at')],
+            'name' => ['required', 'string', 'max:255', StoreContext::unique('products', 'name')],
             'description' => 'sometimes|string',
-            'is_active' => 'sometimes|boolean'
+            'is_active' => 'sometimes|boolean',
         ];
     }
 }

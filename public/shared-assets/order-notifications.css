@@ -1,0 +1,104 @@
+.notification-center {
+    position: relative;
+    color: #1b302b;
+}
+
+.notification-toggle {
+    gap: .38rem;
+}
+
+.notification-count {
+    align-items: center;
+    background: #164a3b;
+    border-radius: 1rem;
+    color: white;
+    display: inline-flex;
+    font-size: .78rem;
+    justify-content: center;
+    min-width: 1.35rem;
+    padding: .1rem .34rem;
+}
+
+.notification-drawer {
+    background: #fffefb;
+    border: 1px solid #c8d8cc;
+    border-radius: .7rem;
+    box-shadow: 0 .6rem 1.7rem #273b3020;
+    inset-block-start: calc(100% + .45rem);
+    inset-inline-end: 0;
+    padding: .75rem;
+    position: absolute;
+    width: min(24rem, calc(100vw - 2rem));
+    z-index: 3;
+}
+
+.notification-heading, .notification-pages {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    justify-content: space-between;
+}
+
+.notification-heading h2 {
+    font-size: 1rem;
+    margin: 0;
+}
+
+.notification-heading .secondary, .notification-pages .secondary {
+    font-size: .8rem;
+    padding: .32rem .55rem;
+}
+
+.notification-list {
+    display: grid;
+    gap: .38rem;
+    list-style-type: none;
+    margin: .65rem 0;
+    max-height: min(55vh, 25rem);
+    overflow-y: auto;
+    padding: .15rem .18rem;
+}
+
+.notification-row {
+    background: #fffefb;
+    border: 1px solid #d9e2d9;
+    border-radius: .45rem;
+    color: inherit;
+    display: grid;
+    gap: .14rem;
+    padding: .48rem .62rem;
+    text-align: start;
+    width: 100%;
+}
+
+.notification-row[data-unread] {
+    background: #e5f1e8;
+    border-color: #adc9b8;
+}
+
+.notification-row:hover {
+    border-color: #164a3b;
+}
+
+.notification-row span, .notification-row time, .notification-feedback {
+    color: #53675e;
+    font-size: .84rem;
+}
+
+.notification-row time {
+    justify-self: start;
+}
+
+.notification-feedback {
+    margin-block-start: .65rem;
+}
+
+@media (max-width: 620px) {
+    .notification-drawer {
+        inset-inline: 1rem;
+        inset-block-start: 5.75rem;
+        position: fixed;
+        width: auto;
+    }
+}

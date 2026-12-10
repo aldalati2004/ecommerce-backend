@@ -2,12 +2,10 @@
 
 namespace App\Http\Requests\Brand;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateBrandRequest extends FormRequest
 {
-
     public function authorize(): bool
     {
         return true;
@@ -17,7 +15,7 @@ class UpdateBrandRequest extends FormRequest
     {
         return [
             'name' => 'sometimes|string|max:255',
-            'description' => 'sometimes|string'
+            'description' => 'sometimes|string',
         ];
     }
 }

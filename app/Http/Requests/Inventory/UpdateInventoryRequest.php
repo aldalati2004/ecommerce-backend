@@ -2,11 +2,11 @@
 
 namespace App\Http\Requests\Inventory;
 
+use App\Support\StoreContext;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateInventoryRequest extends FormRequest
 {
-
     public function authorize(): bool
     {
         return true;
@@ -15,8 +15,9 @@ class UpdateInventoryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'product_variant_id' => 'sometimes|integer|exists:product_variants,id',
-            'quantity' => 'sometimes|integer|min:0',
+            'product_variant_id' => [$this->route('id') ? 'sometimes' : 'required', 'integer', StoreContext::exists('product_variants')->whereNull('deleted_at')],
+            'quantity' => $this->route('id') ? 'sometimes|integer|min:0' : 'required|integer|min:1',
+            'expected_quantity' => 'sometimes|integer|min:0',
 
         ];
     }

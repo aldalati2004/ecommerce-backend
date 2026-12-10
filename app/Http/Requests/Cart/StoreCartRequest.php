@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Cart;
 
+use App\Support\StoreContext;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreCartRequest extends FormRequest
@@ -11,14 +12,13 @@ class StoreCartRequest extends FormRequest
         return true;
     }
 
-
     public function rules(): array
     {
         return [
             'product_variant_id' => [
                 'required',
                 'integer',
-                'exists:product_variants,id',
+                StoreContext::exists('product_variants')->whereNull('deleted_at'),
             ],
 
             'quantity' => [

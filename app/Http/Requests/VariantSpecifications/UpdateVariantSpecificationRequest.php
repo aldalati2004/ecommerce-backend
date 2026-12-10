@@ -2,11 +2,11 @@
 
 namespace App\Http\Requests\VariantSpecifications;
 
+use App\Support\StoreContext;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateVariantSpecificationRequest extends FormRequest
 {
-
     public function authorize(): bool
     {
         return true;
@@ -22,16 +22,16 @@ class UpdateVariantSpecificationRequest extends FormRequest
                 'sometimes',
                 'required',
                 'integer',
-                'exists:product_variants,id,deleted_at,NULL',
+                StoreContext::exists('product_variants')->whereNull('deleted_at'),
             ],
             'specification_id' => [
                 'sometimes',
                 'required',
                 'integer',
-                'exists:specifications,id,deleted_at,NULL',
+                StoreContext::exists('specifications')->whereNull('deleted_at'),
             ],
 
-            'value' => ['sometimes', 'required', 'string', 'max:255',],
+            'value' => ['sometimes', 'required', 'string', 'max:255'],
 
         ];
     }

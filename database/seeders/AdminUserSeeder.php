@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Hash;
 
 class AdminUserSeeder extends Seeder
 {
-
     public function run(): void
     {
         $user = User::firstOrCreate(
@@ -19,6 +18,8 @@ class AdminUserSeeder extends Seeder
                 'password' => Hash::make('11111111'),
             ]
         );
-        $user->assignRole('admin');
+        if (! $user->store_id && ! $user->hasRole('super_admin')) {
+            $user->assignRole('admin');
+        }
     }
 }

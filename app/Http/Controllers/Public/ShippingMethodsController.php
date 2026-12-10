@@ -4,11 +4,21 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Models\ShippingMethods;
+use OpenApi\Attributes as OA;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class ShippingMethodsController extends Controller
 {
+    #[OA\Get(
+        path: '/api/shippingmethodpublic',
+        description: 'List shipping methods',
+        summary: 'List shipping methods',
+        tags: ['Public - Shipping'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(ref: '#/components/parameters/page')]
+    #[OA\Response(response: 200, description: 'Success')]
     public function index()
     {
         $shipMethod = QueryBuilder::for(ShippingMethods::query())
@@ -33,9 +43,20 @@ class ShippingMethodsController extends Controller
         return response()->json($shipMethod, 200);
     }
 
+    #[OA\Get(
+        path: '/api/shippingmethodpublic/{id}',
+        description: 'Get shipping method',
+        summary: 'Get shipping method',
+        tags: ['Public - Shipping'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
+    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $id)
     {
         $shipMethod = ShippingMethods::findOrFail($id);
+
         return response()->json($shipMethod, 200);
     }
 }

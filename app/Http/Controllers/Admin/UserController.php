@@ -5,14 +5,24 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
-use App\Http\Resources\Admin\UserResource ;
+use App\Http\Resources\Admin\UserResource;
 use App\Models\User;
+use OpenApi\Attributes as OA;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class UserController extends Controller
 {
-
+    #[OA\Get(
+        path: '/api/userAdmin',
+        description: 'List users',
+        summary: 'List users',
+        security: [['Bearer' => []]],
+        tags: ['Admin - Users'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(ref: '#/components/parameters/page')]
+    #[OA\Response(response: 200, description: 'Success')]
     public function index()
     {
         $users = QueryBuilder::for(User::query())->with('roles')
@@ -40,37 +50,110 @@ class UserController extends Controller
             )
             ->allowedSorts('f_name', 'l_name', 'email', 'created_at')
             ->paginate(25)->appends(request()->query());
+
         return UserResource::collection($users);
     }
 
-    public function show(int $id){
-        $user =User::with('roles')->findOrFail($id);
+    #[OA\Get(
+        path: '/api/userAdmin/{id}',
+        description: 'Get user',
+        summary: 'Get user',
+        security: [['Bearer' => []]],
+        tags: ['Admin - Users'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
+    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 404, description: 'Not found')]
+    public function show(int $id)
+    {
+        $user = User::with('roles')->findOrFail($id);
+
         return new UserResource($user);
     }
+
+    #[OA\Post(
+        path: '/api/userAdmin',
+        description: 'Create user',
+        summary: 'Create user',
+        operationId: 'createAdminManagedUser',
+        security: [['Bearer' => []]],
+        tags: ['Admin - Users'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\RequestBody(
+        content: new OA\MediaType(
+            mediaType: 'application/json',
+            schema: new OA\Schema(
+                required: ['f_name', 'l_name', 'email', 'password', 'password_confirmation'],
+                properties: [
+                    new OA\Property(property: 'f_name', type: 'string', example: 'Moh'),
+                    new OA\Property(property: 'l_name', type: 'string', example: 'Ali'),
+                    new OA\Property(property: 'email', type: 'string', example: 'user@example.com'),
+                    new OA\Property(property: 'password', type: 'string', example: 'secret123'),
+                    new OA\Property(property: 'password_confirmation', type: 'string', example: 'secret123'),
+                ]
+            )
+        )
+    )]
+    #[OA\Response(response: 201, description: 'Success')]
+    #[OA\Response(response: 422, description: 'Validation error')]
     public function store(StoreUserRequest $request)
     {
 
         $validate = $request->validated();
         $user = User::create($validate);
-        return response()->json(['massage' => 'تم انشاء مستخدم جديد بنجاح'], 201);
+
+        return response()->json(['massage' => 'تم انشاء مستخدم جديد بنجاح', 'id' => $user->id], 201);
     }
 
+    #[OA\Put(
+        path: '/api/userAdmin/{id}',
+        description: 'Update user',
+        summary: 'Update user',
+        security: [['Bearer' => []]],
+        tags: ['Admin - Users'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
+    #[OA\RequestBody(
+        content: new OA\MediaType(
+            mediaType: 'application/json',
+            schema: new OA\Schema(type: 'object')
+        )
+    )]
+    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 404, description: 'Not found')]
+    #[OA\Response(response: 422, description: 'Validation error')]
     public function update(UpdateUserRequest $request, int $id)
     {
         $user = User::findOrFail($id);
         $validate = $request->validated();
         $user->update($validate);
+
         return response()->json(['message' => 'تم تحديث المستخدم بنجاح', 'user' => $user], 200);
     }
+
+    #[OA\Delete(
+        path: '/api/userAdmin/{id}',
+        description: 'Delete user',
+        summary: 'Delete user',
+        security: [['Bearer' => []]],
+        tags: ['Admin - Users'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
+    #[OA\Response(response: 200, description: 'Deleted')]
+    #[OA\Response(response: 404, description: 'Not found')]
     public function delete(int $id)
     {
 
-
         $user = User::findOrFail($id);
-        if ($user->hasRole('admin')) {
+        if ($user->hasAnyRole(['admin', 'super_admin'])) {
             return response()->json(['message' => 'The admin account cannot be deleted'], 200);
         }
         $user->delete();
+
         return response()->json(['message' => 'تم حذف المستخدم بنجاح'], 200);
     }
 }

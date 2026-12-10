@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -50,14 +49,14 @@ class VariantSpecificationSeeder extends Seeder
                 ->where('sku', $sku)
                 ->first();
 
-            if (!$variant) {
+            if (! $variant) {
                 continue;
             }
 
             foreach ($values as $name => $value) {
                 $specificationId = $specifications[$name] ?? null;
 
-                if (!$specificationId) {
+                if (! $specificationId) {
                     continue;
                 }
 
@@ -77,3 +76,5 @@ class VariantSpecificationSeeder extends Seeder
         }
     }
 }
+
+

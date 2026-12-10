@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    
     public function up(): void
     {
         Schema::create('specifications', function (Blueprint $table) {
@@ -17,14 +16,13 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        DB::statement("
+        DB::statement('
         CREATE UNIQUE INDEX specifications_name_unique_active
         ON specifications (LOWER(name))
         WHERE deleted_at IS NULL
-    ");
+    ');
     }
 
-    
     public function down(): void
     {
         Schema::dropIfExists('specifications');

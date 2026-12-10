@@ -4,12 +4,22 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Models\VariantSpecifications;
+use OpenApi\Attributes as OA;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
 class VariantSpecificationsController extends Controller
 {
-     public function index()
+    #[OA\Get(
+        path: '/api/Publicspecificationvariant',
+        description: 'List variant specifications',
+        summary: 'List variant specifications',
+        tags: ['Public - Specifications'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(ref: '#/components/parameters/page')]
+    #[OA\Response(response: 200, description: 'Success')]
+    public function index()
     {
         $variantSpecifications = QueryBuilder::for(
             VariantSpecifications::query()
@@ -44,6 +54,16 @@ class VariantSpecificationsController extends Controller
         return response()->json($variantSpecifications, 200);
     }
 
+    #[OA\Get(
+        path: '/api/Publicspecificationvariant/{id}',
+        description: 'Get variant specification',
+        summary: 'Get variant specification',
+        tags: ['Public - Specifications'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
+    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $id)
     {
         $variantSpecification = VariantSpecifications::query()

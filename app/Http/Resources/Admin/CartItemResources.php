@@ -9,7 +9,8 @@ class CartItemResources extends JsonResource
 {
     public function toArray(Request $request): array
     {
-       $variant = $this->productVariants;
+        $variant = $this->productVariants;
+
         return [
             'id' => $this->id,
             'quantity' => $this->quantity,

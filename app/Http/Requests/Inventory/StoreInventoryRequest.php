@@ -2,22 +2,20 @@
 
 namespace App\Http\Requests\Inventory;
 
+use App\Support\StoreContext;
 use Illuminate\Foundation\Http\FormRequest;
-use Override;
 
 class StoreInventoryRequest extends FormRequest
 {
-
     public function authorize(): bool
     {
         return true;
     }
 
-
     public function rules(): array
     {
         return [
-            'product_variant_id' => 'required|integer|exists:product_variants,id',
+            'product_variant_id' => ['required', 'integer', StoreContext::exists('product_variants')->whereNull('deleted_at')],
             'quantity' => 'required|integer|min:0',
         ];
     }

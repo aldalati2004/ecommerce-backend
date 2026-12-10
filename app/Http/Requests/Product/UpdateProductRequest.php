@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Product;
 
+use App\Support\StoreContext;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateProductRequest extends FormRequest
@@ -14,11 +15,11 @@ class UpdateProductRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'category_id' => 'sometimes|integer|exists:categories,id',
-            'brand_id' => 'sometimes|integer|exists:brands,id',
-            'name' => 'sometimes|string|max:255|unique:products,name,' . $this->route('id'),
+            'category_id' => ['sometimes', 'integer', StoreContext::exists('categories')->whereNull('deleted_at')],
+            'brand_id' => ['sometimes', 'integer', StoreContext::exists('brands')->whereNull('deleted_at')],
+            'name' => ['sometimes', 'string', 'max:255', StoreContext::unique('products', 'name')->ignore($this->route('id'))],
             'description' => 'sometimes|string',
-            'is_active' => 'sometimes|boolean'
+            'is_active' => 'sometimes|boolean',
         ];
     }
 }

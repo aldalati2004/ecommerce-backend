@@ -25,3 +25,15 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# AI Agents - Local only
+/AGENTS.md
+/CLAUDE.md
+/.claude/
+/.codex/
+/.codebuddy/
+/.agents/
+/.cursor/
+/project_structure.txt
+
+/AUDIT_*.md

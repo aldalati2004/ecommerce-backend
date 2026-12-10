@@ -2,29 +2,46 @@
 
 namespace App\Http\Requests\Auth;
 
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Domain\Customers\CustomerPhone;
 use Illuminate\Foundation\Http\FormRequest;
 
 class LoginRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
+    protected function prepareForValidation(): void
+    {
+        if ($phone = CustomerPhone::normalize($this->input('phone'))) {
+            $this->merge(['phone' => $phone]);
+        }
+    }
+
     public function rules(): array
     {
         return [
-            'email' => 'required|email',
-            'password' => 'required|string|min:8'
+            'email' => 'required_without:phone|nullable|email|max:255',
+            'phone' => ['bail', 'nullable', 'prohibits:email', 'string', function ($attribute, $value, $fail) {
+                if (CustomerPhone::normalize($value) !== $value) {
+                    $fail(__('customer_auth.invalid_phone'));
+                }
+            }],
+            'password' => 'required|string|min:8',
+            'audience' => 'sometimes|in:customer,store_manager,super_admin,workspace',
+        ];
+    }
+
+    public function messages()
+    {
+        return [
+            'email.required_without' => __('customer_auth.login_identifier_required'),
+            'phone.prohibits' => __('customer_auth.login_identifier_required'),
+            'phone.string' => __('customer_auth.invalid_phone'),
+            'password.required' => 'password is required',
+            'email.email' => 'Email must be a valid email address',
+
         ];
     }
 }

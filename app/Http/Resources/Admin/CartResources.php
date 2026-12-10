@@ -7,10 +7,10 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class CartResources extends JsonResource
 {
-
     public function toArray(Request $request): array
     {
-        $user =  $this->user;
+        $user = $this->user;
+
         return [
             'cart_id' => $this->id,
 
@@ -21,10 +21,8 @@ class CartResources extends JsonResource
                 'id' => $user->id,
                 'f_name' => $user->f_name,
                 'l_name' => $user->l_name,
-                'email' => $user->email
+                'email' => $user->email,
             ] : null,
-
-
 
         ];
     }

@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Address;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class AddressSeeder extends Seeder
@@ -14,7 +13,7 @@ class AddressSeeder extends Seeder
      */
     public function run(): void
     {
-         $addresses = [
+        $addresses = [
             [
                 'email' => 'ahmad@example.com',
                 'address_line' => 'Alhamraa Al_Abeed Street',
@@ -41,7 +40,7 @@ class AddressSeeder extends Seeder
         foreach ($addresses as $data) {
             $user = User::where('email', $data['email'])->first();
 
-            if (!$user) {
+            if (! $user) {
                 continue;
             }
 
@@ -57,6 +56,6 @@ class AddressSeeder extends Seeder
                 ]
             );
         }
-        
+
     }
 }

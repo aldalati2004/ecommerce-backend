@@ -3,28 +3,49 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Models\Invoices;
 use Illuminate\Support\Facades\Auth;
+use OpenApi\Attributes as OA;
 
 class InvoiceController extends Controller
 {
+    #[OA\Get(
+        path: '/api/invoices',
+        description: 'List my invoices',
+        summary: 'List my invoices',
+        security: [['Bearer' => []]],
+        tags: ['User - Invoices'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Response(response: 200, description: 'Success')]
     public function index()
     {
-        /** @var \App\Models\User $user */
-        $user = Auth::user();
-        $invoices = $user->saleOrders()
-            ->with('invoice')
-            ->get()
-            ->pluck('invoice')
-            ->filter()
-            ->values();
+        $invoices = Invoices::visibleToCustomer()
+            ->whereHas('saleOrder', fn ($query) => $query->where('user_id', Auth::id()))
+            ->get();
+
         return response()->json($invoices, 200);
     }
 
-    public function show(int $id){
+    #[OA\Get(
+        path: '/api/invoices/{id}',
+        description: 'Get my invoice',
+        summary: 'Get my invoice',
+        security: [['Bearer' => []]],
+        tags: ['User - Invoices'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
+    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 404, description: 'Not found')]
+    public function show(int $id)
+    {
 
-          /** @var \App\Models\User $user */
-        $user = Auth::user();
-        $invoices = $user->saleOrders()->with('invoice')->findOrFail($id);
-        return response()->json($invoices, 200);
+        $invoice = Invoices::visibleToCustomer()
+            ->whereHas('saleOrder', fn ($query) => $query->where('user_id', Auth::id()))
+            ->with('saleOrder')
+            ->findOrFail($id);
+
+        return response()->json($invoice, 200);
     }
 }

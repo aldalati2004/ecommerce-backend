@@ -11,11 +11,12 @@ class UserResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'full name' => $this->f_name . ' ' . $this->l_name,
-          
+            'f_name' => $this->f_name,
+            'l_name' => $this->l_name,
+            'full name' => $this->f_name.' '.$this->l_name,
+
             'email' => $this->email,
             'phone' => $this->phone,
-
 
             'roles' => $this->whenLoaded('roles', function () {
                 return $this->roles->map(function ($role) {

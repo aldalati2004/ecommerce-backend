@@ -4,22 +4,55 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Models\ProductImages;
+use OpenApi\Attributes as OA;
 
 class ProductImagesController extends Controller
 {
+    #[OA\Get(
+        path: '/api/productsImagePublic',
+        description: 'List product images',
+        summary: 'List product images',
+        tags: ['Public - Product Images'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(ref: '#/components/parameters/page')]
+    #[OA\Response(response: 200, description: 'Success')]
     public function index()
     {
         $images = ProductImages::with(['product'])->paginate(10);
+
         return response()->json($images, 200);
     }
 
+    #[OA\Get(
+        path: '/api/productsImagePublic/{id}',
+        description: 'Get product image',
+        summary: 'Get product image',
+        tags: ['Public - Product Images'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
+    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $productId)
     {
 
-        $images  = ProductImages::where('product_id', $productId)->get;
+        $images = ProductImages::where('product_id', $productId)->get();
+
         return response()->json($images, 200);
     }
 
+    #[OA\Get(
+        path: '/api/productsImagePublic/{productId}/images/{imageId}',
+        description: 'Get image file of a product',
+        summary: 'Get image file of a product',
+        tags: ['Public - Product Images'],
+    )]
+    #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(name: 'productId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
+    #[OA\Parameter(name: 'imageId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
+    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 404, description: 'Not found')]
     public function showProductImage(int $productId, int $imageId)
     {
         $image = ProductImages::where('product_id', $productId)

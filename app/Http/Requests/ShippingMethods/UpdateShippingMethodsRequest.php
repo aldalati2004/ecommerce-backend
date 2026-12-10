@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\ShippingMethods;
 
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Support\StoreContext;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateShippingMethodsRequest extends FormRequest
@@ -15,9 +15,9 @@ class UpdateShippingMethodsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'sometimes|string|max:255|unique:shipping_methods,name',
+            'name' => ['sometimes', 'string', 'max:255', StoreContext::unique('shipping_methods', 'name')->ignore($this->route('id'))],
             'cost' => 'sometimes|numeric|min:0',
-            'estimated_days' => 'sometimes|integer'
+            'estimated_days' => 'sometimes|integer',
         ];
     }
 }

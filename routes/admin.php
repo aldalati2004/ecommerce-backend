@@ -4,7 +4,10 @@ use App\Http\Controllers\Admin\AddressController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CartController as AdminCart;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\CurrencyController;
+use App\Http\Controllers\Admin\FulfillmentController;
 use App\Http\Controllers\Admin\InventoryController;
+use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PaymentMethosController as AdminPaymentMethosController;
 use App\Http\Controllers\Admin\ProductController;
@@ -15,34 +18,30 @@ use App\Http\Controllers\Admin\ShippingMethodsController;
 use App\Http\Controllers\Admin\SpecificationsController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VariantSpecificationsController;
+use App\Http\Controllers\Admin\VisaSimulationController;
+use App\Http\Controllers\ShamCashController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth:sanctum'])->prefix('userAdmin')->group(function () {
+Route::middleware('role:super_admin')->prefix('userAdmin')->group(function () {
     Route::middleware('permission:view users')->group(function () {
         Route::get('/', [UserController::class, 'index']);
         Route::get('/{id}', [UserController::class, 'show']);
     });
     Route::middleware('permission:create users')
-        ->post('/',  [UserController::class, 'store']);
+        ->post('/', [UserController::class, 'store']);
     Route::middleware('permission:update users')
-        ->put('/{id}',  [UserController::class, 'update']);
+        ->put('/{id}', [UserController::class, 'update']);
     Route::middleware('permission:delete users')
         ->delete('/{id}', [UserController::class, 'delete']);
 });
 
-
-Route::middleware(['auth:sanctum', 'permission:view addresses'])
-    ->get('shAddressAdmin', [AddressController::class, 'index']);
-
-Route::middleware(['auth:sanctum', 'permission:view addresses'])
-    ->get('/{id}/shAddressAdmin', [AddressController::class, 'show']);
-Route::middleware(['auth:sanctum', 'permission:create addresses'])
-    ->post('storeAddressAdmin/{id}/address', [AddressController::class, 'store']);
-Route::middleware(['auth:sanctum', 'permission:update addresses'])
-    ->put('updateAdressByAdmin/{id}/admin', [AddressController::class, 'update']);
-Route::middleware(['auth:sanctum', 'permission:delete addresses'])
-    ->delete('delAdressByAdmin/{id}/admin', [AddressController::class, 'delete']);
-
+Route::middleware('role:super_admin')->group(function () {
+    Route::get('shAddressAdmin', [AddressController::class, 'index']);
+    Route::get('/{id}/shAddressAdmin', [AddressController::class, 'show']);
+    Route::post('storeAddressAdmin/{id}/address', [AddressController::class, 'store']);
+    Route::put('updateAdressByAdmin/{id}/admin', [AddressController::class, 'update']);
+    Route::delete('delAdressByAdmin/{id}/admin', [AddressController::class, 'delete']);
+});
 
 Route::middleware(['auth:sanctum', 'permission:view shippingmethod'])
     ->get('getAllShippingMethodsByAdmin', [ShippingMethodsController::class, 'index']);
@@ -55,8 +54,6 @@ Route::middleware(['auth:sanctum', 'permission:update shippingmethod'])
 Route::middleware(['auth:sanctum', 'permission:delete shippingmethod'])
     ->delete('delShMethByAdmin/{id}/admin', [ShippingMethodsController::class, 'destroy']);
 
-
-
 Route::middleware(['auth:sanctum', 'permission:view brands'])->group(function () {
     Route::get('indexBrand', [BrandController::class, 'index']);
     Route::get('showBrand/{id}', [BrandController::class, 'show']);
@@ -68,8 +65,6 @@ Route::middleware(['auth:sanctum', 'permission:update brands'])
 
 Route::middleware(['auth:sanctum', 'permission:delete brands'])
     ->delete('destroyBrand/{id}', [BrandController::class, 'destroy']);
-
-
 
 Route::middleware(['auth:sanctum', 'permission:view categories'])->group(function () {
     Route::get('indexCategory', [CategoryController::class, 'index']);
@@ -103,7 +98,6 @@ Route::middleware('auth:sanctum')
             ->middleware('permission:delete products');
     });
 
-
 Route::middleware('auth:sanctum')
     ->controller(ProductImagesController::class)
     ->group(function () {
@@ -116,7 +110,6 @@ Route::middleware('auth:sanctum')
         Route::delete('deleteimage/{id}', 'destroy')
             ->middleware('permission:delete images');
     });
-
 
 Route::middleware('auth:sanctum')
     ->controller(AdminPaymentMethosController::class)
@@ -139,17 +132,26 @@ Route::middleware('auth:sanctum')
     ->controller(PaymentController::class)->prefix('payments')
     ->group(function () {
         Route::get('', 'index')
+            ->name('payments.index')
             ->middleware('permission:view payment');
 
         Route::get('/{id}', 'show')
+            ->name('payments.show')
             ->middleware('permission:view payment');
     });
 Route::middleware('auth:sanctum')->group(function () {
 
     Route::patch('/payments/{id}/confirm', [
         PaymentController::class,
-        'confirmpayment'
-    ])->middleware('permission:confirm payment');
+        'confirmpayment',
+    ])->name('payments.confirm')->middleware('permission:confirm payment');
+});
+
+Route::middleware(['auth:sanctum', 'permission:update paymentMethods'])
+    ->post('admin/payment-methods/sham-cash/qr', [ShamCashController::class, 'upload']);
+
+Route::middleware(['auth:sanctum', 'permission:confirm payment'])->group(function () {
+    Route::post('admin/payment-sandbox/visa', [VisaSimulationController::class, 'simulate']);
 });
 
 Route::middleware('auth:sanctum')
@@ -173,7 +175,6 @@ Route::middleware('auth:sanctum')
             ->middleware('permission:delete variantProducts');
     });
 
-
 Route::middleware('auth:sanctum')
     ->prefix('AdminSpecification')
     ->controller(SpecificationsController::class)
@@ -194,7 +195,6 @@ Route::middleware('auth:sanctum')
             ->middleware('permission:delete specification');
     });
 
-
 Route::middleware('auth:sanctum')
     ->prefix('Adminvariantspecification')->controller(VariantSpecificationsController::class)
     ->group(function () {
@@ -213,8 +213,6 @@ Route::middleware('auth:sanctum')
         Route::delete('/{id}', 'destroy')
             ->middleware('permission:delete variantspecification');
     });
-
-
 
 Route::middleware('auth:sanctum')
     ->prefix('Admininventory')->controller(InventoryController::class)
@@ -241,12 +239,43 @@ Route::middleware('auth:sanctum')
             ->middleware('permission:view carts');
     });
 
-
 Route::middleware('auth:sanctum')
     ->prefix('saleOrder')
     ->group(function () {
         Route::get('/', [SaleOrdersController::class, 'index'])
+            ->name('orders.index')
             ->middleware('permission:view saleOrder');
         Route::get('/{id}', [SaleOrdersController::class, 'show'])
+            ->name('orders.show')
             ->middleware('permission:view saleOrder');
+        Route::patch('/{order_id}/cancel', [SaleOrdersController::class, 'Cancel_Order'])
+            ->middleware('permission:update saleOrder');
+        Route::patch('/{id}/shipment', [FulfillmentController::class, 'shipment'])
+            ->name('orders.shipment')
+            ->middleware('permission:update saleOrder');
+        Route::patch('/{id}/returns/{returnId}', [FulfillmentController::class, 'updateReturn'])
+            ->middleware('permission:update saleOrder');
+    });
+
+Route::middleware(['auth:sanctum', 'permission:view invoices'])
+    ->prefix('Admininvoices')
+    ->controller(InvoiceController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('invoices.index');
+        Route::get('/{id}', 'show')->name('invoices.show');
+    });
+
+Route::middleware(['auth:sanctum', 'permission:view currencies'])
+    ->prefix('Admincurrencies')
+    ->controller(CurrencyController::class)
+    ->group(function () {
+        Route::get('/', 'index');
+        Route::get('/{id}', 'show');
+        Route::get('/{id}/history', 'history');
+
+        Route::middleware('permission:manage currencies')->group(function () {
+            Route::post('/', 'store');
+            Route::put('/{id}', 'update');
+            Route::delete('/{id}', 'destroy');
+        });
     });

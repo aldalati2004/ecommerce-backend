@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignId('cart_id')->constrained('carts')->cascadeOnDelete();
             $table->foreignId('product_variant_id')->constrained('product_variants')->cascadeOnDelete();
             $table->unsignedInteger('quantity')->default(1);
-             $table->unique(['cart_id', 'product_variant_id']);
+            $table->unique(['cart_id', 'product_variant_id']);
             $table->timestamps();
         });
     }

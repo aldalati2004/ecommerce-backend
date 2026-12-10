@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('shipping_methods', function (Blueprint $table) {
             $table->id();
             $table->string('name')->unique();
-            $table->decimal('cost',10,2)->default(0);
+            $table->decimal('cost', 10, 2)->default(0);
             $table->unsignedInteger('estimated_days');
             $table->softDeletes();
             $table->timestamps();

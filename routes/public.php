@@ -1,11 +1,13 @@
-
 <?php
 
+use App\Http\Controllers\Public\BestsellerController;
 use App\Http\Controllers\Public\BrandController;
 use App\Http\Controllers\Public\CategoryController;
+use App\Http\Controllers\Public\CurrencyController;
 use App\Http\Controllers\Public\ProductController;
 use App\Http\Controllers\Public\ProductImagesController;
 use App\Http\Controllers\Public\productVariantsController;
+use App\Http\Controllers\User\PaymentMethosController;
 use App\Http\Controllers\Public\ShippingMethodsController;
 use App\Http\Controllers\Public\SpecificationsController;
 use App\Http\Controllers\Public\VariantSpecificationsController;
@@ -44,14 +46,14 @@ Route::prefix('productsImagePublic')
     ->group(function () {
         Route::get('/{productId}/images/{imageId}', 'showProductImage');
         Route::get('', 'index');
-        Route::get('/{id}', 'show');
+        Route::get('/{productId}', 'show');
     });
 
 Route::prefix('publicproductVariants')
     ->controller(productVariantsController::class)
     ->group(function () {
         Route::get('/{productId}/variant/{variantId}', 'viewoneversionproduct');
-        Route::get('/{product_id}', 'indexByProduct');
+        Route::get('/{productId}', 'indexByProduct');
         Route::get('', 'index');
     });
 
@@ -68,3 +70,16 @@ Route::prefix('Publicspecificationvariant')
         Route::get('', 'index');
         Route::get('/{id}', 'show');
     });
+Route::prefix('bestseller')
+    ->controller(BestsellerController::class)
+    ->group(function () {
+        Route::get('', 'bestseller');
+    });
+Route::prefix('currencies')
+    ->controller(CurrencyController::class)
+    ->group(function () {
+        Route::get('', 'index');
+    });
+
+Route::get('sham-cash/currencies', [CurrencyController::class, 'shamCash']);
+Route::get('storefront/payment-methods', [PaymentMethosController::class, 'storefront']);

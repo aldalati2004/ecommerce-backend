@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Brand;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class BrandSeeder extends Seeder
@@ -29,8 +28,7 @@ class BrandSeeder extends Seeder
             [
                 'name' => 'Lenovo',
                 'description' => 'Computers, laptops and electronic devices.',
-            ]
-
+            ],
 
         ];
 

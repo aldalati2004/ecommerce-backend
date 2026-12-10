@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\ShippingMethods;
 
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Support\StoreContext;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreShippingMethodsRequest extends FormRequest
@@ -15,16 +15,16 @@ class StoreShippingMethodsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:255|unique:shipping_methods,name',
+            'name' => ['required', 'string', 'max:255', StoreContext::unique('shipping_methods', 'name')],
             'cost' => 'required|numeric|min:0',
-            'estimated_days' => 'required|integer'
+            'estimated_days' => 'required|integer',
         ];
     }
 
     public function messages()
     {
         return [
-            'name' => 'The shipping method name must be unique and is required.' 
-            ];
+            'name' => 'The shipping method name must be unique and is required.',
+        ];
     }
 }

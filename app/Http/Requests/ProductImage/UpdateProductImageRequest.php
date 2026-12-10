@@ -1,6 +1,8 @@
 <?php
 
 namespace App\Http\Requests\ProductImage;
+
+use App\Support\StoreContext;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateProductImageRequest extends FormRequest
@@ -16,7 +18,7 @@ class UpdateProductImageRequest extends FormRequest
             'product_id' => [
                 'sometimes',
                 'integer',
-                'exists:products,id',
+                StoreContext::exists('products')->whereNull('deleted_at'),
             ],
             'is_primary' => 'sometimes|boolean',
 
@@ -26,7 +28,6 @@ class UpdateProductImageRequest extends FormRequest
                 'mimes:jpg,jpeg,png,webp',
                 'max:2048',
             ],
-
 
         ];
     }

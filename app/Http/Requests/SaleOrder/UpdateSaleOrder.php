@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\SaleOrder;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateSaleOrder extends FormRequest
@@ -11,7 +10,6 @@ class UpdateSaleOrder extends FormRequest
     {
         return false;
     }
-
 
     public function rules(): array
     {

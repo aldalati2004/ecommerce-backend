@@ -32,7 +32,9 @@ return [
 
         'local' => [
             'driver' => 'local',
-            'root' => storage_path('app/private'),
+            'root' => env('APP_ENV') === 'testing' && env('SHAM_CASH_SANDBOX', false)
+                ? storage_path('app/private/sham-cash-sandbox')
+                : storage_path('app/private'),
             'serve' => true,
             'throw' => false,
             'report' => false,

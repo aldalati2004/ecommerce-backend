@@ -2,12 +2,10 @@
 
 namespace App\Http\Requests\User;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreUserRequest extends FormRequest
 {
-
     public function authorize(): bool
     {
         return true;
@@ -24,6 +22,7 @@ class StoreUserRequest extends FormRequest
 
         ];
     }
+
     public function messages(): array
     {
         return [
@@ -36,7 +35,7 @@ class StoreUserRequest extends FormRequest
             'phone.numeric' => 'Phone number must be a valid number',
             'password.required' => 'Password is required',
 
-            'password.min' =>   'Password must be at least 8 characters',
+            'password.min' => 'Password must be at least 8 characters',
         ];
     }
 }
