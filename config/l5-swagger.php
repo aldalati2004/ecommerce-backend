@@ -1,7 +1,9 @@
 <?php
 
 use L5Swagger\Generator;
-use OpenApi\scan;
+use App\Http\Middleware\ProtectApiDocumentation;
+
+$localDocs = in_array(env('APP_ENV', 'production'), ['local', 'testing'], true);
 
 return [
     'default' => 'default',
@@ -64,16 +66,16 @@ return [
              * Middleware allows to prevent unexpected access to API documentation
             */
             'middleware' => [
-                'api' => [],
-                'asset' => [],
-                'docs' => [],
-                'oauth2_callback' => [],
+                'api' => [ProtectApiDocumentation::class],
+                'asset' => [ProtectApiDocumentation::class],
+                'docs' => [ProtectApiDocumentation::class],
+                'oauth2_callback' => [ProtectApiDocumentation::class],
             ],
 
             /*
              * Route Group options
             */
-            'group_options' => [],
+            'group_options' => ['middleware' => ['web']],
         ],
 
         'paths' => [
@@ -223,7 +225,9 @@ return [
          * Set this to `true` in development mode so that docs would be regenerated on each request
          * Set this to `false` to disable swagger generation on production
         */
-        'generate_always' => env('L5_SWAGGER_GENERATE_ALWAYS', env('APP_ENV') === 'local'),
+        'generate_always' => $localDocs && env('L5_SWAGGER_GENERATE_ALWAYS', env('APP_ENV') === 'local'),
+
+        'protected_access' => (bool) env('SWAGGER_PROTECTED_ACCESS', false),
 
         /*
          * Set this to `true` to generate a copy of documentation in yaml format
@@ -283,7 +287,7 @@ return [
                 /*
                  * If set to true, it persists authorization data, and it would not be lost on browser close/refresh
                  */
-                'persist_authorization' => env('L5_SWAGGER_UI_PERSIST_AUTHORIZATION', false),
+                'persist_authorization' => $localDocs && env('L5_SWAGGER_UI_PERSIST_AUTHORIZATION', false),
 
                 'oauth2' => [
                     /*

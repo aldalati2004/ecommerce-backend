@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
 {
@@ -11,20 +12,10 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
-        $this->call([
-            RolePermissionSeeder::class,
-            CurrencySeeder::class,
-            AdminUserSeeder::class,
-            UserSeeder::class,
-            AddressSeeder::class,
-            CategorySeeder::class,
-            BrandSeeder::class,
-            ProductSeeder::class,
-            ProductVariantSeeder::class,
-            SpecificationSeeder::class,
-            InventorySeeder::class,
-            ShippingMethodSeeder::class,
-            PaymentMethodSeeder::class,
-        ]);
+        DB::transaction(function () {
+            $this->call(RolePermissionSeeder::class, parameters: ['preserveExistingGrants' => true]);
+            $this->call(CurrencySeeder::class, parameters: ['referenceOnly' => true]);
+            $this->call(PaymentMethodSeeder::class, parameters: ['referenceOnly' => true]);
+        }, 3);
     }
 }

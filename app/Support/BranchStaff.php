@@ -37,12 +37,15 @@ final class BranchStaff
         return $roles->count() === 1 ? $roles->first() : null;
     }
 
-    public static function syncPermissions(): void
+    public static function syncPermissions(bool $preserveExistingGrants = false): void
     {
         foreach (self::PERMISSIONS as $name => $permissions) {
-            Role::findOrCreate($name, 'web')->syncPermissions(
-                array_map(fn (string $permission) => Permission::findOrCreate($permission, 'web'), $permissions),
-            );
+            $role = Role::findOrCreate($name, 'web');
+            if (! $preserveExistingGrants || $role->wasRecentlyCreated) {
+                $role->syncPermissions(
+                    array_map(fn (string $permission) => Permission::findOrCreate($permission, 'web'), $permissions),
+                );
+            }
         }
     }
 }

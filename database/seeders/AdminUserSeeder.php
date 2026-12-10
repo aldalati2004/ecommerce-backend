@@ -3,22 +3,21 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
-class AdminUserSeeder extends Seeder
+class AdminUserSeeder extends DemoSeeder
 {
-    public function run(): void
+    protected function seedDemo(): void
     {
         $user = User::firstOrCreate(
             ['email' => 'admin@gmail.com'],
             [
                 'f_name' => 'Admin',
                 'l_name' => 'Admin',
-                'password' => Hash::make('11111111'),
+                'password' => Str::password(24),
             ]
         );
-        if (! $user->store_id && ! $user->hasRole('super_admin')) {
+        if ($user->wasRecentlyCreated) {
             $user->assignRole('admin');
         }
     }

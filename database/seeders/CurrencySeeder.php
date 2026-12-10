@@ -3,15 +3,18 @@
 namespace Database\Seeders;
 
 use App\Models\Currency;
+use App\Models\Store;
 use Illuminate\Database\Seeder;
 
 class CurrencySeeder extends Seeder
 {
-    public function run(): void
+    public function run(bool $referenceOnly = false): void
     {
-        Currency::firstOrCreate(
-            ['code' => 'USD'],
-            [
+        $referenceOnly = $referenceOnly || ! app()->environment('local', 'testing');
+        $store = Store::where('slug', Store::DEFAULT_SLUG)->firstOrFail();
+        $currencies = Currency::withTrashed()->withoutGlobalScope('store')->where('store_id', $store->id);
+        if (! $referenceOnly || ! $currencies->exists()) {
+            $currencies->firstOrCreate(['store_id' => $store->id, 'code' => 'USD'], [
                 'name' => 'US Dollar',
                 'name_ar' => 'دولار أمريكي',
                 'symbol' => '$',
@@ -19,11 +22,14 @@ class CurrencySeeder extends Seeder
                 'rate' => 1,
                 'is_base' => true,
                 'is_active' => true,
-            ]
-        );
+            ]);
+        }
+        if ($referenceOnly) {
+            return;
+        }
 
-        Currency::firstOrCreate(
-            ['code' => 'EUR'],
+        $currencies->firstOrCreate(
+            ['store_id' => $store->id, 'code' => 'EUR'],
             [
                 'name' => 'Euro',
                 'name_ar' => 'يورو',
@@ -35,8 +41,8 @@ class CurrencySeeder extends Seeder
             ]
         );
 
-        Currency::firstOrCreate(
-            ['code' => 'SYP'],
+        $currencies->firstOrCreate(
+            ['store_id' => $store->id, 'code' => 'SYP'],
             [
                 'name' => 'Syrian Pound',
                 'name_ar' => 'ليرة سورية',

@@ -3,14 +3,13 @@
 namespace Database\Seeders;
 
 use App\Models\ShippingMethods;
-use Illuminate\Database\Seeder;
 
-class ShippingMethodSeeder extends Seeder
+class ShippingMethodSeeder extends DemoSeeder
 {
     /**
      * Run the database seeds.
      */
-    public function run(): void
+    protected function seedDemo(): void
     {
         $methods = [
             [

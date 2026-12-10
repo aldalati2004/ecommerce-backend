@@ -193,6 +193,8 @@ php artisan migrate
 php artisan db:seed
 ```
 
+The default seeder initializes system data. To populate a disposable local database with sample records, run `php artisan db:seed --class=DemoDataSeeder`. For production and staging, follow the [production safety and deployment guide](docs/deployment/production-safety.md).
+
 ### 6. Link the public storage directory
 
 ```bash
@@ -289,7 +291,7 @@ Automatic provider verification requires the official API credentials and techni
 
 On a local or testing environment, authorize an admin with permission to confirm payments. Call `POST /api/admin/payment-sandbox/visa` with `{"scenario":"success"}` or `{"scenario":"failure"}`. The endpoint returns a simulated outcome without accepting any card data or saving orders or payments. Visa stays unavailable to customers.
 
-Use `php artisan db:seed --class=PaymentMethodSeeder` to add the default payment options to an existing database.
+In local development, `php artisan db:seed --class=PaymentMethodSeeder` adds the sample payment options. Production initialization preserves the payment options already configured for the store.
 
 ## Shipping and returns
 

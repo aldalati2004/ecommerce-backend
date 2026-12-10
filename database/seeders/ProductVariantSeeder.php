@@ -4,14 +4,13 @@ namespace Database\Seeders;
 
 use App\Models\Product;
 use App\Models\productVariant;
-use Illuminate\Database\Seeder;
 
-class ProductVariantSeeder extends Seeder
+class ProductVariantSeeder extends DemoSeeder
 {
     /**
      * Run the database seeds.
      */
-    public function run(): void
+    protected function seedDemo(): void
     {
         $variants = [
             [

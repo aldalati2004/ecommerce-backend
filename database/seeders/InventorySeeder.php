@@ -4,14 +4,13 @@ namespace Database\Seeders;
 
 use App\Models\inventory;
 use App\Models\productVariant;
-use Illuminate\Database\Seeder;
 
-class InventorySeeder extends Seeder
+class InventorySeeder extends DemoSeeder
 {
     /**
      * Run the database seeds.
      */
-    public function run(): void
+    protected function seedDemo(): void
     {
         $variants = productVariant::all();
 

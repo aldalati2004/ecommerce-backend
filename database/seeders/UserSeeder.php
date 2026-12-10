@@ -3,15 +3,14 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
-class UserSeeder extends Seeder
+class UserSeeder extends DemoSeeder
 {
     /**
      * Run the database seeds.
      */
-    public function run(): void
+    protected function seedDemo(): void
     {
         $users = [
             [
@@ -35,7 +34,7 @@ class UserSeeder extends Seeder
         ];
 
         foreach ($users as $data) {
-            $user = User::updateOrCreate(
+            $user = User::firstOrCreate(
                 ['email' => $data['email']],
                 [
                     'f_name' => $data['f_name'],
@@ -44,7 +43,9 @@ class UserSeeder extends Seeder
                 ]
             );
 
-            $user->assignRole('user');
+            if ($user->wasRecentlyCreated) {
+                $user->assignRole('user');
+            }
         }
     }
 }

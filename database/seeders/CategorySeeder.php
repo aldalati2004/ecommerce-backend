@@ -3,14 +3,13 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
-use Illuminate\Database\Seeder;
 
-class CategorySeeder extends Seeder
+class CategorySeeder extends DemoSeeder
 {
     /**
      * Run the database seeds.
      */
-    public function run(): void
+    protected function seedDemo(): void
     {
         $category = [
             [

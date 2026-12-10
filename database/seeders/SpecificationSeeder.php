@@ -3,14 +3,13 @@
 namespace Database\Seeders;
 
 use App\Models\Specification;
-use Illuminate\Database\Seeder;
 
-class SpecificationSeeder extends Seeder
+class SpecificationSeeder extends DemoSeeder
 {
     /**
      * Run the database seeds.
      */
-    public function run(): void
+    protected function seedDemo(): void
     {
         $specifications = [
             'RAM',

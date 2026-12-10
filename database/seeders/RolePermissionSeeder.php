@@ -9,8 +9,9 @@ use Spatie\Permission\PermissionRegistrar;
 
 class RolePermissionSeeder extends Seeder
 {
-    public function run(): void
+    public function run(bool $preserveExistingGrants = false): void
     {
+        $preserveExistingGrants = $preserveExistingGrants || ! app()->environment('local', 'testing');
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
         $adminPermissions = [
             'create users',
@@ -114,11 +115,15 @@ class RolePermissionSeeder extends Seeder
             'guard_name' => 'web',
         ]);
 
-        $admin->syncPermissions($adminPermissions);
-        $userRole->syncPermissions($userPermissions);
+        if (! $preserveExistingGrants || $admin->wasRecentlyCreated) {
+            $admin->syncPermissions($adminPermissions);
+        }
+        if (! $preserveExistingGrants || $userRole->wasRecentlyCreated) {
+            $userRole->syncPermissions($userPermissions);
+        }
 
         Role::findOrCreate('super_admin', 'web');
-        \App\Support\BranchStaff::syncPermissions();
+        \App\Support\BranchStaff::syncPermissions($preserveExistingGrants);
 
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
     }

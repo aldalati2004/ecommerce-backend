@@ -14,6 +14,6 @@ return [
 
     'default_method_id' => env('PAYMENT_METHOD_ID'),
 
-    'sham_cash_sandbox' => env('SHAM_CASH_SANDBOX', false),
+    'sham_cash_sandbox' => env('APP_ENV') === 'testing' && (bool) env('SHAM_CASH_SANDBOX', false),
 
 ];

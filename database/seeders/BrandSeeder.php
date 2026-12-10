@@ -3,14 +3,13 @@
 namespace Database\Seeders;
 
 use App\Models\Brand;
-use Illuminate\Database\Seeder;
 
-class BrandSeeder extends Seeder
+class BrandSeeder extends DemoSeeder
 {
     /**
      * Run the database seeds.
      */
-    public function run(): void
+    protected function seedDemo(): void
     {
         $brands = [
             [
