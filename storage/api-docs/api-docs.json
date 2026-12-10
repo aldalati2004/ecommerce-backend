@@ -2,6 +2,7 @@
     "openapi": "3.0.0",
     "info": {
         "title": "Ecommerce API",
+        "description": "API routes accept X-Locale (en or ar), X-Store and X-Branch (slugs), and X-Currency where converted prices are supported. Omitted scope selectors use the assigned store and branch when present, otherwise the default store and main branch. Invalid or unauthorized scope selections may be rejected before the action runs.",
         "version": "1.0.0"
     },
     "paths": {
@@ -440,7 +441,7 @@
                     "Admin - Carts"
                 ],
                 "summary": "List all carts",
-                "description": "List all carts",
+                "description": "List carts in the selected store and branch. Requires view carts permission.",
                 "operationId": "e60ca7dda6c40dc3becc1265453be40f",
                 "parameters": [
                     {
@@ -448,11 +449,109 @@
                     },
                     {
                         "$ref": "#/components/parameters/page"
+                    },
+                    {
+                        "$ref": "#/components/parameters/store"
+                    },
+                    {
+                        "$ref": "#/components/parameters/branch"
+                    },
+                    {
+                        "name": "filter[user_id]",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "filter[search]",
+                        "in": "query",
+                        "description": "Search customer names and email.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "description": "Sort by created_at or updated_at. Prefix a field with - for descending order.",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
                     "200": {
                         "description": "Success"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    },
+                    "403": {
+                        "description": "Missing permission or outside assigned scope"
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/CartAdmin/{id}": {
+            "get": {
+                "tags": [
+                    "Admin - Carts"
+                ],
+                "summary": "Get an administrative cart",
+                "description": "Requires view carts permission. The cart must belong to the selected store and branch.",
+                "operationId": "showAdminCart",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/x-locale"
+                    },
+                    {
+                        "$ref": "#/components/parameters/store"
+                    },
+                    {
+                        "$ref": "#/components/parameters/branch"
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Cart details",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AdminCart"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    },
+                    "403": {
+                        "description": "Missing permission or outside assigned scope"
+                    },
+                    "404": {
+                        "description": "Cart absent from the selected branch or store"
                     }
                 },
                 "security": [
@@ -4432,7 +4531,7 @@
                                     "email": {
                                         "type": "string",
                                         "format": "email",
-                                        "example": "admin@gmail.com"
+                                        "example": "buyer@example.test"
                                     },
                                     "phone": {
                                         "description": "Customer phone in Syrian local format or international format with country code.",
@@ -4491,11 +4590,18 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "The token and, for workspace login, the server-selected workspace.",
+                        "description": "The token and, for workspace login, the server-selected workspace and identity.",
                         "content": {
                             "application/json": {
                                 "schema": {
+                                    "required": [
+                                        "message",
+                                        "Token"
+                                    ],
                                     "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
                                         "Token": {
                                             "type": "string"
                                         },
@@ -4509,6 +4615,30 @@
                                                 "accountant",
                                                 "cashier"
                                             ]
+                                        },
+                                        "user": {
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "f_name": {
+                                                    "type": "string"
+                                                },
+                                                "l_name": {
+                                                    "type": "string"
+                                                },
+                                                "email": {
+                                                    "type": "string",
+                                                    "format": "email"
+                                                }
+                                            },
+                                            "type": "object"
+                                        },
+                                        "roles": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
                                         }
                                     },
                                     "type": "object"
@@ -4628,10 +4758,42 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "Account created. verification_code_sent indicates whether delivery was attempted successfully."
+                        "description": "Account created. Verify the email before signing in.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "message",
+                                        "email_verification_required",
+                                        "verification_code_sent"
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "email_verification_required": {
+                                            "type": "boolean",
+                                            "enum": [
+                                                true
+                                            ]
+                                        },
+                                        "verification_code_sent": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
                     },
                     "422": {
                         "description": "Validation error"
+                    },
+                    "429": {
+                        "description": "Too many registration requests"
+                    },
+                    "500": {
+                        "description": "Account could not be created"
                     }
                 }
             }
@@ -4645,7 +4807,22 @@
                 "operationId": "3880e7162c906f166271a9d24813d02d",
                 "responses": {
                     "200": {
-                        "description": "Current registration phone verification requirement"
+                        "description": "Current registration phone verification requirement",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "verification_required"
+                                    ],
+                                    "properties": {
+                                        "verification_required": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -4684,6 +4861,12 @@
                 "responses": {
                     "202": {
                         "description": "Request accepted"
+                    },
+                    "422": {
+                        "description": "Invalid email or phone"
+                    },
+                    "429": {
+                        "description": "Too many requests"
                     },
                     "503": {
                         "description": "SMS delivery unavailable"
@@ -5101,20 +5284,20 @@
                 }
             }
         },
-        "/api/productsImagePublic/{id}": {
+        "/api/productsImagePublic/{productId}": {
             "get": {
                 "tags": [
                     "Public - Product Images"
                 ],
-                "summary": "Get product image",
-                "description": "Get product image",
+                "summary": "List images of a product",
+                "description": "List the images of a product. An empty list is returned when there are no matches.",
                 "operationId": "13c8e04db09bc90674798591ecfcceda",
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/x-locale"
                     },
                     {
-                        "name": "id",
+                        "name": "productId",
                         "in": "path",
                         "required": true,
                         "schema": {
@@ -5126,9 +5309,6 @@
                 "responses": {
                     "200": {
                         "description": "Success"
-                    },
-                    "404": {
-                        "description": "Not found"
                     }
                 }
             }
@@ -5486,20 +5666,20 @@
                 }
             }
         },
-        "/api/publicproductVariants/{product_id}": {
+        "/api/publicproductVariants/{productId}": {
             "get": {
                 "tags": [
                     "Public - Product Variants"
                 ],
-                "summary": "List variants of a product",
-                "description": "List variants of a product",
+                "summary": "Get the first variant of a product",
+                "description": "Return the first variant of the selected product.",
                 "operationId": "27bb23e42f7a168830cb1ff2eaa10ced",
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/x-locale"
                     },
                     {
-                        "name": "product_id",
+                        "name": "productId",
                         "in": "path",
                         "required": true,
                         "schema": {
@@ -6850,6 +7030,12 @@
                 "responses": {
                     "200": {
                         "description": "Success"
+                    },
+                    "401": {
+                        "description": "Authentication required"
+                    },
+                    "403": {
+                        "description": "Email confirmation required or account is outside the permitted scope"
                     }
                 },
                 "security": [
@@ -6874,6 +7060,35 @@
                     "content": {
                         "application/json": {
                             "schema": {
+                                "properties": {
+                                    "f_name": {
+                                        "type": "string",
+                                        "maxLength": 50
+                                    },
+                                    "l_name": {
+                                        "type": "string",
+                                        "maxLength": 50
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "maxLength": 255
+                                    },
+                                    "phone": {
+                                        "type": "string",
+                                        "minLength": 10
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "format": "password",
+                                        "minLength": 8
+                                    },
+                                    "password_confirmation": {
+                                        "description": "Required to match password when it is supplied.",
+                                        "type": "string",
+                                        "format": "password"
+                                    }
+                                },
                                 "type": "object"
                             }
                         }
@@ -6881,10 +7096,13 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Success"
+                        "description": "Updated. Changing the email may require email confirmation again."
                     },
-                    "404": {
-                        "description": "Not found"
+                    "401": {
+                        "description": "Authentication required"
+                    },
+                    "403": {
+                        "description": "Email confirmation required or account is outside the permitted scope"
                     },
                     "422": {
                         "description": "Validation error"
@@ -6912,8 +7130,11 @@
                     "200": {
                         "description": "Deleted"
                     },
-                    "404": {
-                        "description": "Not found"
+                    "401": {
+                        "description": "Authentication required"
+                    },
+                    "403": {
+                        "description": "Account is outside the permitted scope or has administrative responsibilities"
                     }
                 },
                 "security": [
@@ -6980,6 +7201,97 @@
                     "deleted_at": {
                         "type": "string",
                         "format": "date-time",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "AdminCart": {
+                "required": [
+                    "cart_id",
+                    "cartitems",
+                    "user"
+                ],
+                "properties": {
+                    "cart_id": {
+                        "type": "integer"
+                    },
+                    "cartitems": {
+                        "type": "array",
+                        "items": {
+                            "required": [
+                                "id",
+                                "quantity",
+                                "variant"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "integer"
+                                },
+                                "quantity": {
+                                    "type": "integer"
+                                },
+                                "variant": {
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        },
+                                        "sku": {
+                                            "type": "string"
+                                        },
+                                        "price": {
+                                            "oneOf": [
+                                                {
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "type": "number"
+                                                }
+                                            ]
+                                        },
+                                        "product": {
+                                            "properties": {
+                                                "id": {
+                                                    "type": "integer"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "type": "object",
+                                            "nullable": true
+                                        },
+                                        "variant_quantity": {
+                                            "type": "integer"
+                                        },
+                                        "in_stock": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "nullable": true
+                                }
+                            },
+                            "type": "object"
+                        }
+                    },
+                    "user": {
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "f_name": {
+                                "type": "string"
+                            },
+                            "l_name": {
+                                "type": "string"
+                            },
+                            "email": {
+                                "type": "string",
+                                "format": "email"
+                            }
+                        },
+                        "type": "object",
                         "nullable": true
                     }
                 },
@@ -7314,6 +7626,24 @@
                     "type": "string"
                 },
                 "example": "EUR"
+            },
+            "store": {
+                "name": "X-Store",
+                "in": "header",
+                "description": "Store slug. Defaults to the account store or the platform default.",
+                "schema": {
+                    "type": "string"
+                },
+                "example": "default"
+            },
+            "branch": {
+                "name": "X-Branch",
+                "in": "header",
+                "description": "Branch slug in the selected store. Defaults to the account branch or the main branch.",
+                "schema": {
+                    "type": "string"
+                },
+                "example": "main"
             },
             "authorization": {
                 "name": "authorization",

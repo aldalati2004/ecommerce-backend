@@ -25,15 +25,15 @@ class ProductImagesController extends Controller
     }
 
     #[OA\Get(
-        path: '/api/productsImagePublic/{id}',
-        description: 'Get product image',
-        summary: 'Get product image',
+        path: '/api/productsImagePublic/{productId}',
+        description: 'List the images of a product. An empty list is returned when there are no matches.',
+        summary: 'List images of a product',
+        operationId: '13c8e04db09bc90674798591ecfcceda',
         tags: ['Public - Product Images'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
+    #[OA\Parameter(name: 'productId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
     #[OA\Response(response: 200, description: 'Success')]
-    #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $productId)
     {
 

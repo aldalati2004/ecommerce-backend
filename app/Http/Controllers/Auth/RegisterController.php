@@ -34,8 +34,17 @@ class RegisterController extends Controller
             )
         )
     )]
-    #[OA\Response(response: 201, description: 'Account created. verification_code_sent indicates whether delivery was attempted successfully.')]
+    #[OA\Response(response: 201, description: 'Account created. Verify the email before signing in.', content: new OA\JsonContent(
+        required: ['message', 'email_verification_required', 'verification_code_sent'],
+        properties: [
+            new OA\Property(property: 'message', type: 'string'),
+            new OA\Property(property: 'email_verification_required', type: 'boolean', enum: [true]),
+            new OA\Property(property: 'verification_code_sent', type: 'boolean'),
+        ],
+    ))]
     #[OA\Response(response: 422, description: 'Validation error')]
+    #[OA\Response(response: 429, description: 'Too many registration requests')]
+    #[OA\Response(response: 500, description: 'Account could not be created')]
     public function register(RegisterRequest $request, RegisterCustomer $customers, VerifyCustomerEmail $verification)
     {
         try {

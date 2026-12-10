@@ -30,24 +30,22 @@ class EAddressTest extends TestCase
     {
         $a = $this->auditUser();
         $b = $this->auditUser();
-        $this->auditAddress($a);
+        $address = $this->auditAddress($a);
         $this->auditAddress($b);
         $this->auditAddress($b);
         $this->asUser($a);
         $res = $this->getJson('/api/addressuser');
         $res->assertOk();
-        $payload = $res->json('data') ?? $res->json();
-        $count = is_array($payload) ? count($payload) : $res->json('total', 0);
-        $this->assertLessThanOrEqual(1, $count);
+        $res->assertJsonCount(1, 'address')->assertJsonPath('address.0.id', $address->id);
     }
 
     public function test_address_update_accepts_empty_payload(): void
     {
-        // Finding E-1 (Low): UpdateAddressRequest marks every field 'sometimes',
-        // so PUT {} succeeds as a no-op. Documenting actual behavior.
         $user = $this->auditUser();
         $addr = $this->auditAddress($user);
         $this->asUser($user);
         $this->putJson("/api/addressuser/{$addr->id}", [])->assertOk();
+        $fields = ['address_line', 'city', 'country', 'postal_code'];
+        $this->assertSame($addr->only($fields), $addr->fresh()->only($fields));
     }
 }

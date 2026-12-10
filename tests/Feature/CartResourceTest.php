@@ -103,14 +103,14 @@ class CartResourceTest extends TestCase
 
         $user = $this->makeUser();
         [$variant] = $this->makeVariant(50, 10);
-        $this->cartWith($user, $variant, 2);
+        $cart = $this->cartWith($user, $variant, 2);
         Sanctum::actingAs($user);
 
         $response = $this->getJson('/api/Cartuser', ['X-Currency' => 'SYP']);
         $response->assertOk();
 
         $item = $response->json('data.items.0');
-        $this->assertSame(1, $item['id']);
+        $this->assertSame($cart->cartitems()->sole()->id, $item['id']);
         $this->assertSame(2, $item['quantity']);
         $this->assertSame(10, $item['max_quantity']);
         $this->assertSame('5000', $item['unit_price']['amount']);

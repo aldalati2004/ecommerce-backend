@@ -81,7 +81,7 @@ class IInventoryTest extends TestCase
     {
         [, $inv] = $this->auditVariant(stock: 1);
         // inventory::decreaseStock throws RuntimeException (not InvalidArgumentException).
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(\DomainException::class);
         $inv->decreaseStock(5);
     }
 }

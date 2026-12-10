@@ -58,7 +58,7 @@ class JCurrencyTest extends TestCase
             ->postJson('/api/saleOrder', [
                 'address_id' => $address->id, 'shipping_method_id' => $shipping->id,
             ]);
-        // Expected: fall back to USD or 4xx — never 500.
-        $this->assertNotSame(500, $res->status(), 'J-2: unknown currency caused 500');
+        $res->assertOk();
+        $this->assertDatabaseHas('sale_orders', ['currency_code' => 'USD']);
     }
 }

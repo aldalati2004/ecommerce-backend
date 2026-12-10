@@ -13,14 +13,8 @@ class LValidationTest extends TestCase
 
     public function test_login_request_rejects_short_password(): void
     {
-        // LoginRequest: password 'required|string|min:8' — a user whose password
-        // is shorter than 8 chars can never log in. Document behavior.
-        $this->auditUser(['email' => 'short@example.com', 'password' => '1234567']);
-        $res = $this->postJson('/api/login', ['email' => 'short@example.com', 'password' => '1234567']);
-        // Expected: either login works (bug: min:8 on login is wrong) or documented.
-        // We assert the GAP: a valid-credential user is rejected by the rule itself.
-        $this->assertSame(422, $res->status(),
-            'L-1: login with valid short password was accepted — re-check LoginRequest');
+        $this->postJson('/api/login', ['email' => 'short@example.test', 'password' => '1234567'])
+            ->assertUnprocessable()->assertJsonValidationErrors('password');
     }
 
     public function test_register_duplicate_email_422(): void

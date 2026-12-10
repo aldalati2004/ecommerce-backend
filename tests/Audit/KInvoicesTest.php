@@ -11,7 +11,7 @@ class KInvoicesTest extends TestCase
 {
     use AuditFixtures, RefreshDatabase;
 
-    public function test_checkout_generates_invoice(): void
+    public function test_checkout_issues_one_invoice_on_confirmed_payment(): void
     {
         $user = $this->auditUser();
         [$variant] = $this->auditVariant(stock: 5);
@@ -23,8 +23,15 @@ class KInvoicesTest extends TestCase
         $this->postJson('/api/saleOrder', [
             'address_id' => $address->id, 'shipping_method_id' => $shipping->id,
         ])->assertOk();
-        $this->assertEquals(1, \App\Models\Invoices::count());
-        $this->assertNotEmpty(\App\Models\Invoices::first()->invoice_number);
+        $order = \App\Models\SaleOrders::sole();
+        $this->assertDatabaseEmpty('invoices');
+        $this->asUser($this->auditAdmin(['confirm payment']));
+        $data = ['amount' => $order->payableAmount(), 'currency_code' => $order->currency_code];
+        $this->patchJson("/api/payments/{$order->payment->id}/confirm", $data)->assertOk();
+        $invoice = \App\Models\Invoices::sole();
+        $this->assertNotEmpty($invoice->invoice_number);
+        $this->patchJson("/api/payments/{$order->payment->id}/confirm", $data)->assertOk();
+        $this->assertSame($invoice->id, \App\Models\Invoices::sole()->id);
     }
 
     public function test_user_lists_only_own_invoices(): void

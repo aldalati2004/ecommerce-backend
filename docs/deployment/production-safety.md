@@ -75,9 +75,4 @@ Use `php artisan db:seed --class=DemoDataSeeder` only in a disposable local or t
 
 ## Local verification
 
-The regression suite defaults to isolated SQLite. The shipping-history tests also support a dedicated empty PostgreSQL database and roll back each test transaction. From the repository, point the test at that disposable database:
-
-```sh
-PHASE01_TEST_POSTGRES_URL=pgsql://test_user@127.0.0.1:55473/ecommerce_phase01 \
-  php artisan test --filter ShippingMigrationIntegrityTest
-```
+The regression suite defaults to isolated SQLite. The shipping-history tests also support a separate empty PostgreSQL database and roll back each PostgreSQL test transaction. Use the dedicated test configuration and run `php artisan test --filter ShippingMigrationIntegrityTest`. [Backend testing guide](../quality/testing.md)

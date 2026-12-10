@@ -1,12 +1,13 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Database;
 
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use LogicException;
 use RuntimeException;
+use Tests\Support\TestDatabase;
 use Tests\TestCase;
 
 class ShippingMigrationIntegrityTest extends TestCase
@@ -19,17 +20,17 @@ class ShippingMigrationIntegrityTest extends TestCase
     {
         parent::setUp();
 
-        $postgresUrl = getenv('PHASE01_TEST_POSTGRES_URL');
-        $connection = $postgresUrl
-            ? array_replace(config('database.connections.pgsql'), ['url' => $postgresUrl])
-            : ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => true];
+        $postgres = DB::getDefaultConnection() === 'pgsql';
+        $connection = $postgres
+            ? TestDatabase::postgres('PHASE02_PG_HISTORY_DATABASE')
+            : TestDatabase::sqlite();
 
         config(['database.connections.phase01' => $connection]);
         DB::setDefaultConnection('phase01');
 
-        if ($postgresUrl) {
+        if ($postgres) {
             $this->assertSame('pgsql', DB::getDriverName());
-            $this->assertFalse(Schema::hasTable('migrations'), 'Use an empty, disposable PostgreSQL database.');
+            $this->assertSame([], Schema::getTables('public'), 'Use an empty, disposable PostgreSQL database.');
             DB::beginTransaction();
         }
     }

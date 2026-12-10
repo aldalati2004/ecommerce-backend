@@ -111,13 +111,14 @@ class productVariantsController extends Controller
     }
 
     #[OA\Get(
-        path: '/api/publicproductVariants/{product_id}',
-        description: 'List variants of a product',
-        summary: 'List variants of a product',
+        path: '/api/publicproductVariants/{productId}',
+        description: 'Return the first variant of the selected product.',
+        summary: 'Get the first variant of a product',
+        operationId: '27bb23e42f7a168830cb1ff2eaa10ced',
         tags: ['Public - Product Variants'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Parameter(name: 'product_id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
+    #[OA\Parameter(name: 'productId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
     #[OA\Response(response: 200, description: 'Success')]
     #[OA\Response(response: 404, description: 'Not found')]
     public function indexByProduct(int $productId)

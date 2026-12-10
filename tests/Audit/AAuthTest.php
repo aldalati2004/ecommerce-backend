@@ -21,8 +21,7 @@ class AAuthTest extends TestCase
             'phone' => '0944567890',
             'password_confirmation' => 'password123',
         ]);
-        // Expected: 201. Gap F-A1 (PLAUSIBLE): if 'user' role missing, register 500s.
-        $res->assertStatus(201);
+        $res->assertCreated()->assertJsonMissingPath('Token');
         $this->assertTrue(User::where('email', 'reg@example.com')->first()->hasRole('user'));
     }
 
@@ -66,22 +65,4 @@ class AAuthTest extends TestCase
         $this->postJson('/api/login', ['email' => 'x@example.com', 'password' => 'wrongpass1'])->assertStatus(401);
     }
 
-    /**
-     * Gap A-1 (CONFIRMED by route files): no throttle middleware on /api/login or /api/reg
-     * -> brute-force feasible. Expected: after N failures requests are rejected 429.
-     * This test documents the absence: many rapid failures never produce 429.
-     */
-    public function test_login_is_not_rate_limited(): void
-    {
-        $this->auditUser(['email' => 'brute@example.com', 'password' => 'password123']);
-        $saw429 = false;
-        for ($i = 0; $i < 15; $i++) {
-            $res = $this->postJson('/api/login', ['email' => 'brute@example.com', 'password' => 'badbadbad']);
-            if ($res->status() === 429) {
-                $saw429 = true;
-                break;
-            }
-        }
-        $this->assertFalse($saw429, 'Login unexpectedly rate-limited; update finding A-1.');
-    }
 }

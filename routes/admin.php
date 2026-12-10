@@ -237,6 +237,9 @@ Route::middleware('auth:sanctum')
     ->group(function () {
         Route::get('/', 'index')
             ->middleware('permission:view carts');
+        Route::get('/{id}', 'show')
+            ->whereNumber('id')
+            ->middleware('permission:view carts');
     });
 
 Route::middleware('auth:sanctum')

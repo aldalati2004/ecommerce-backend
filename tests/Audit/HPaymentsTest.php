@@ -13,24 +13,18 @@ class HPaymentsTest extends TestCase
 {
     use AuditFixtures, RefreshDatabase;
 
-    /**
-     * Step-1 claim 2 (CONFIRMED): admin confirm only flips payment.status;
-     * the order status stays 'pending' forever and paid_at never reaches the order.
-     * Expected: confirming payment marks the order paid/confirmed.
-     * EXPECTED TO FAIL until order status is updated.
-     */
     public function test_confirming_payment_updates_order_status(): void
     {
         $admin = $this->auditAdmin(['confirm payment']);
-        $order = $this->auditOrder($this->auditUser(), ['payment_status' => 'pending']);
+        $order = $this->auditOrder($this->auditUser(), ['payment_status' => 'pending', 'invoice' => false]);
         $payment = Payment::where('sale_order_id', $order->id)->first();
         $this->asUser($admin);
-        $this->patchJson("/api/payments/{$payment->id}/confirm")->assertOk();
+        $this->patchJson("/api/payments/{$payment->id}/confirm", [
+            'amount' => $order->payableAmount(), 'currency_code' => $order->currency_code,
+        ])->assertOk();
         $this->assertSame('paid', $payment->fresh()->status);
-        // There is no 'paid' order status in the enum (pending/shipped/delivered/cancelled).
-        // At minimum the order must NOT remain indistinguishable from unpaid.
-        $this->assertNotSame('pending', $order->fresh()->status,
-            'H-1: order still pending after payment confirmed — no status linkage');
+        $this->assertSame('paid', $order->fresh()->status);
+        $this->assertDatabaseHas('invoices', ['sale_order_id' => $order->id]);
     }
 
     /**
@@ -59,17 +53,11 @@ class HPaymentsTest extends TestCase
         $this->assertSame(422, $res->status(), 'H-2: paymentuser should reject duplicate');
     }
 
-    public function test_payment_amount_precision_documented(): void
+    public function test_payment_amount_persists_large_values_with_fractional_precision(): void
     {
-        // payments.amount is decimal(8,2) -> max 999,999.99.
-        // With SYP (~13,000/USD) any order above ~76 USD overflows on PostgreSQL.
-        // On sqlite this won't fail; assert schema declares the narrow column.
-        $cols = \Illuminate\Support\Facades\Schema::getColumns('payments');
-        $amount = collect($cols)->firstWhere('name', 'amount');
-        $this->assertNotNull($amount);
-        // Informational: record the declared type for the report.
-        fwrite(STDERR, "\n  payments.amount type: ".($amount['type'] ?? '?')."\n");
-        $this->assertTrue(true);
+        $payment = $this->auditOrder($this->auditUser())->payment;
+        $payment->update(['amount' => '1234567.8912']);
+        $this->assertSame('1234567.8912', (string) $payment->fresh()->amount);
     }
 
     public function test_paymentuser_store_ignores_client_amount(): void

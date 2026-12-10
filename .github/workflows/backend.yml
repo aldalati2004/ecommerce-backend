@@ -1,0 +1,98 @@
+name: Backend verification
+
+on:
+  pull_request:
+  push:
+    branches: [main, phase-02-testing-api-audit]
+  workflow_dispatch:
+    inputs:
+      known_issues:
+        description: Run the tracked, currently failing application checks
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: PHP ${{ matrix.php }} / ${{ matrix.database }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.4'
+            database: sqlite
+          - php: '8.5'
+            database: sqlite
+          - php: '8.5'
+            database: pgsql
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: phase02_ci
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: ecommerce_backend_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U phase02_ci -d ecommerce_backend_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: testing
+      PHASE02_TEST_DB: ${{ matrix.database }}
+      PHASE02_PG_HOST: 127.0.0.1
+      PHASE02_PG_PORT: '5432'
+      PHASE02_PG_DATABASE: ecommerce_backend_test
+      PHASE02_PG_HISTORY_DATABASE: ecommerce_migration_history_test
+      PHASE02_PG_USERNAME: phase02_ci
+      PHASE02_PG_PASSWORD: disposable-ci-only
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo_sqlite, pdo_pgsql, gd
+          tools: composer:2.11.1
+          coverage: none
+      - run: composer validate --strict
+      - run: composer install --prefer-dist --no-interaction --no-progress --no-scripts
+      - run: composer check-platform-reqs
+      - run: php artisan package:discover
+      - name: Create the empty migration history database
+        if: matrix.database == 'pgsql'
+        run: docker exec "${{ job.services.postgres.id }}" createdb -U phase02_ci ecommerce_migration_history_test
+      - name: Unit, feature, audit and database regression tests
+        run: php artisan test --testsuite=Regression
+      - name: Check generated OpenAPI and PHP syntax
+        if: matrix.php == '8.5' && matrix.database == 'sqlite'
+        run: |
+          php artisan l5-swagger:generate
+          git diff --exit-code -- storage/api-docs/api-docs.json
+          git ls-files -z '*.php' | xargs -0 -n1 php -l
+          php vendor/bin/pint --test tests/Support tests/Database tests/KnownIssues tests/Feature/ApiContractTest.php tests/Feature/AdminCartDetailTest.php app/Http/Docs/Schemas/AdminCartSchema.php
+          php artisan route:list --json
+      - name: Tracked issues for future phases
+        if: github.event_name == 'workflow_dispatch' && inputs.known_issues && matrix.php == '8.5' && matrix.database == 'sqlite'
+        run: php artisan test --testsuite=KnownIssues
+
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          tools: composer:2.11.1
+          coverage: none
+      - run: composer audit --locked
