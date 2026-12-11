@@ -53,7 +53,7 @@ class VerifyCustomerEmail
         }
 
         $delivery = DB::transaction(function () use ($email) {
-            $user = User::where('email', $email)->lockForUpdate()->first();
+            $user = AccountIdentity::find('email', $email, lock: true);
             if (! $user?->needsEmailVerification()) {
                 return null;
             }
@@ -76,15 +76,15 @@ class VerifyCustomerEmail
                 'attempts' => 0,
             ])->save();
 
-            return [$code, $user->id, $digest];
+            return [$code, $user->id, $digest, CustomerEmail::normalize($user->email)];
         }, 3);
         if ($delivery === null) {
             return false;
         }
 
-        [$code, $userId, $digest] = $delivery;
+        [$code, $userId, $digest, $destination] = $delivery;
         try {
-            Mail::to($email)->locale($locale ?? app()->getLocale())
+            Mail::to($destination)->locale($locale ?? app()->getLocale())
                 ->send(new CustomerEmailVerification($code, self::VALID_MINUTES));
 
             return true;
@@ -99,7 +99,7 @@ class VerifyCustomerEmail
     public function verify(string $email, string $code): void
     {
         $verified = DB::transaction(function () use ($email, $code) {
-            $user = User::where('email', $email)->lockForUpdate()->first();
+            $user = AccountIdentity::find('email', $email, lock: true);
             if (! $user?->needsEmailVerification()) {
                 return false;
             }

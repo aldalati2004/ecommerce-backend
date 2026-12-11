@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Customers\RegisterCustomer;
+use App\Domain\Customers\AccountIdentity;
 use App\Domain\Customers\VerifyCustomerEmail;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class StorefrontController extends Controller
@@ -38,32 +40,39 @@ class StorefrontController extends Controller
 
     public function login(Request $request)
     {
+        AccountIdentity::normalizeInput($request, 'email');
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
 
-        $needsVerification = false;
-        if (! Auth::guard('web')->attemptWhen($credentials, function (User $user) use (&$needsVerification): bool {
-            if (! $user->hasRole('user')) {
-                return false;
-            }
-            $needsVerification = $user->needsEmailVerification();
+        return DB::transaction(function () use ($request, $credentials) {
+            $user = AccountIdentity::find('email', $credentials['email'], lock: true);
+            $needsVerification = false;
+            $signedIn = Auth::guard('web')->attemptWhen(
+                ['id' => $user?->id, 'password' => $credentials['password']],
+                function (User $account) use (&$needsVerification): bool {
+                    if (! $account->hasRole('user')) {
+                        return false;
+                    }
+                    $needsVerification = $account->needsEmailVerification();
 
-            return ! $needsVerification;
-        })) {
+                    return ! $needsVerification;
+                },
+            );
+            if (! $signedIn && ! $needsVerification) {
+                throw ValidationException::withMessages(['email' => 'تأكد من الإيميل وكلمة المرور لحساب الزبون.']);
+            }
             if ($needsVerification) {
-                $request->session()->put('verification_email', $credentials['email']);
+                $request->session()->put('verification_email', $user->email);
 
                 return redirect()->route('shop.verify-email')->with('verification_status', __('email_verification.required', [], 'ar'));
             }
 
-            throw ValidationException::withMessages(['email' => 'تأكد من الإيميل وكلمة المرور لحساب الزبون.']);
-        }
+            $request->session()->regenerate();
 
-        $request->session()->regenerate();
-
-        return redirect()->route('shop.index');
+            return redirect()->route('shop.index');
+        }, 3);
     }
 
     public function register(RegisterRequest $request, RegisterCustomer $customers, VerifyCustomerEmail $verification)

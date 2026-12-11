@@ -72,7 +72,7 @@ class DashboardTest extends TestCase
     {
         $this->seed(RolePermissionSeeder::class);
         $owner = User::factory()->create()->assignRole('super_admin');
-        $token = $owner->createToken('swagger')->plainTextToken;
+        $token = $owner->createToken('swagger', ['*'], now()->addHour())->plainTextToken;
 
         $this->getJson('/api/admin/stores', ['X-Panel-Session' => '1'])->assertUnauthorized();
         $this->withToken($token)->getJson('/api/admin/stores', ['X-Panel-Session' => '1', 'Referer' => url('/api/doc')])
@@ -133,7 +133,7 @@ class DashboardTest extends TestCase
                 ->assertUnauthorized()->assertJsonMissingPath('Token');
         }
 
-        $managerToken = $manager->createToken('test-manager')->plainTextToken;
+        $managerToken = $manager->createToken('test-manager', ['*'], now()->addHour())->plainTextToken;
         $this->withToken($managerToken)->getJson('/api/admin/owner-session')->assertForbidden();
         $this->postJson('/api/admin/stores', ['name' => 'Denied', 'slug' => 'denied'])->assertForbidden();
         $this->postJson("/api/admin/stores/{$store->id}/manager", [])->assertForbidden();

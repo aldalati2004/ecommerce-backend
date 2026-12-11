@@ -3863,7 +3863,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "The store manager is assigned",
+                        "description": "The store manager is assigned. Accounts with changed access must sign in again.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -4095,7 +4095,7 @@
                     "Stores"
                 ],
                 "summary": "Change a branch staff assignment",
-                "description": "The store manager can change roles or branches for their employees. Only the platform owner can assign an existing account from outside the team.",
+                "description": "The store manager can change roles or branches for their employees. Only the platform owner can assign an existing account from outside the team. An account with changed access must sign in again.",
                 "operationId": "assignStoreStaff",
                 "parameters": [
                     {
@@ -4186,7 +4186,7 @@
                 ],
                 "responses": {
                     "204": {
-                        "description": "Store access removed. The account is retained."
+                        "description": "Store access removed. The account is retained and must sign in again."
                     }
                 },
                 "security": [
@@ -4263,8 +4263,15 @@
                                         "example": "Ali"
                                     },
                                     "email": {
+                                        "description": "Trimmed and lowercased before checking uniqueness.",
                                         "type": "string",
                                         "example": "user@example.com"
+                                    },
+                                    "phone": {
+                                        "description": "Optional valid Syrian local or international number with country code. Stored in E.164 and must be unique.",
+                                        "type": "string",
+                                        "example": "+963944567890",
+                                        "nullable": true
                                     },
                                     "password": {
                                         "type": "string",
@@ -4292,7 +4299,7 @@
                         }
                     },
                     "422": {
-                        "description": "Validation error"
+                        "description": "Invalid fields or an email or phone already reserved by an account"
                     }
                 },
                 "security": [
@@ -4395,6 +4402,11 @@
                                         "minLength": 8
                                     },
                                     "password_confirmation": {
+                                        "type": "string",
+                                        "format": "password"
+                                    },
+                                    "current_password": {
+                                        "description": "Required only when changing your own password. The change invalidates the affected account’s tokens and sessions.",
                                         "type": "string",
                                         "format": "password"
                                     }
@@ -5089,7 +5101,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Password changed and existing API tokens revoked",
+                        "description": "Password changed. Existing tokens and sessions are invalidated.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -5213,7 +5225,7 @@
                     "Auth"
                 ],
                 "summary": "Login",
-                "description": "Send either email or phone with your password to get a Sanctum bearer token. Phone sign-in is available to customer accounts only.",
+                "description": "Send either email or phone with your password to get a Sanctum bearer token. Phone sign-in is available to customer accounts only. By default, staff tokens expire after 12 hours and customer tokens after 24 hours. Tokens without an expiry require a new login.",
                 "operationId": "3673edffcdc18c06ac5aef5e2219d774",
                 "requestBody": {
                     "content": {
@@ -5444,12 +5456,13 @@
                                         "example": "User"
                                     },
                                     "email": {
+                                        "description": "Trimmed and lowercased before checking uniqueness.",
                                         "type": "string",
                                         "format": "email",
                                         "example": "user@example.com"
                                     },
                                     "phone": {
-                                        "description": "Syrian local format or international format with country code",
+                                        "description": "Valid Syrian local number or international number with country code. Stored in E.164 and must be unique.",
                                         "type": "string",
                                         "example": "+963944567890"
                                     },
@@ -8129,6 +8142,11 @@
                                     },
                                     "password_confirmation": {
                                         "description": "Required to match password when it is supplied.",
+                                        "type": "string",
+                                        "format": "password"
+                                    },
+                                    "current_password": {
+                                        "description": "Required when changing your password. The change invalidates existing tokens and sessions.",
                                         "type": "string",
                                         "format": "password"
                                     }
@@ -16639,7 +16657,8 @@
                                 "type": "string"
                             },
                             "phone": {
-                                "type": "string"
+                                "type": "string",
+                                "nullable": true
                             },
                             "phone_verified_at": {
                                 "type": "string",

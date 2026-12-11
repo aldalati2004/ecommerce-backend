@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Domain\Customers\VerifyCustomerEmail;
+use App\Domain\Customers\AccountIdentity;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
@@ -29,6 +30,7 @@ class EmailVerificationController extends Controller
     #[OA\Response(response: 429, description: 'Too many requests')]
     public function verify(Request $request, VerifyCustomerEmail $verification)
     {
+        AccountIdentity::normalizeInput($request, 'email');
         $web = $request->routeIs('shop.*');
         if ($web) {
             App::setLocale('ar');
@@ -58,6 +60,7 @@ class EmailVerificationController extends Controller
     #[OA\Response(response: 429, description: 'Too many requests')]
     public function resend(Request $request, VerifyCustomerEmail $verification)
     {
+        AccountIdentity::normalizeInput($request, 'email');
         $web = $request->routeIs('shop.*');
         if ($web) {
             App::setLocale('ar');

@@ -46,7 +46,7 @@ class SwaggerAccessTest extends TestCase
         }
 
         $owner = User::factory()->create()->assignRole(Role::findOrCreate('super_admin', 'web'));
-        $this->withToken($owner->createToken('fixture')->plainTextToken)->getJson('/docs/api-docs.json')->assertUnauthorized();
+        $this->withToken($owner->createToken('fixture', ['*'], now()->addHour())->plainTextToken)->getJson('/docs/api-docs.json')->assertUnauthorized();
     }
 
     public function test_enabled_production_docs_forbid_customers_and_unconfirmed_administrators(): void

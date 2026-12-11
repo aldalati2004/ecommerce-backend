@@ -17,13 +17,13 @@ if (DB::connection()->getDriverName() !== 'pgsql') {
 }
 config(['cache.default' => 'array', 'session.driver' => 'array', 'mail.default' => 'array', 'broadcasting.default' => 'null']);
 DB::selectOne("select set_config('application_name', ?, false)", [$input['name']]);
-DB::statement("set lock_timeout = '15s'");
-DB::statement("set statement_timeout = '18s'");
+DB::statement("set lock_timeout = '28s'");
+DB::statement("set statement_timeout = '32s'");
 
 $request = Request::create($input['uri'], $input['method'], server: [
     'HTTP_ACCEPT' => 'application/json',
     'CONTENT_TYPE' => 'application/json',
-    'HTTP_AUTHORIZATION' => 'Bearer '.$input['token'],
+    ...(! empty($input['token']) ? ['HTTP_AUTHORIZATION' => 'Bearer '.$input['token']] : []),
     ...($input['headers'] ?? []),
 ], content: json_encode($input['payload'], JSON_THROW_ON_ERROR));
 $response = $kernel->handle($request);

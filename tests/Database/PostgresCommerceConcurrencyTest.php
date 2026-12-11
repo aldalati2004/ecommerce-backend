@@ -2,15 +2,22 @@
 
 namespace Tests\Database;
 
+use App\Models\Cart;
 use App\Models\Invoices;
 use App\Models\OrderNotification;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\SaleOrders;
+use App\Models\Store;
 use App\Models\User;
+use Closure;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Database\Connection;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Process;
 use Tests\Audit\Support\AuditFixtures;
 use Tests\TestCase;
@@ -67,6 +74,189 @@ class PostgresCommerceConcurrencyTest extends TestCase
         $this->assertSame(1, Payment::count());
         $this->assertDatabaseCount('cart_items', 0);
         $this->assertSame(2, $inventory->fresh()->quantity);
+    }
+
+    public static function cartMutations(): iterable
+    {
+        foreach (['same', 'different', 'quantity', 'zero', 'remove', 'clear'] as $mutation) {
+            yield "checkout before {$mutation}" => [$mutation, true];
+            yield "{$mutation} before checkout" => [$mutation, false];
+        }
+    }
+
+    #[DataProvider('cartMutations')]
+    public function test_cart_mutations_and_checkout_are_serialized(string $mutation, bool $checkoutFirst): void
+    {
+        $this->auditSeedCurrency();
+        $buyer = $this->auditUser();
+        [$first, $stockFirst] = $this->auditVariant(stock: 10, price: 50);
+        [$second, $stockSecond] = $this->auditVariant(stock: 10, price: 65);
+        $cart = $this->auditCart($buyer, $first, 2);
+        $item = $cart->cartitems()->sole();
+
+        $change = match ($mutation) {
+            'same' => $this->callFor($buyer, 'POST', '/api/Cartuser', ['product_variant_id' => $first->id, 'quantity' => 2]),
+            'different' => $this->callFor($buyer, 'POST', '/api/Cartuser', ['product_variant_id' => $second->id, 'quantity' => 1]),
+            'quantity' => $this->callFor($buyer, 'PUT', "/api/Cartuser/{$item->id}", ['quantity' => 3]),
+            'zero' => $this->callFor($buyer, 'PUT', "/api/Cartuser/{$item->id}", ['quantity' => '0']),
+            'remove' => $this->callFor($buyer, 'DELETE', "/api/Cartuser/{$first->id}"),
+            'clear' => $this->callFor($buyer, 'DELETE', '/api/Cartuser'),
+        };
+        $checkout = $this->checkoutCall($buyer);
+        if ($mutation === 'different') {
+            PaymentMethod::where('code', PaymentMethod::SHAM_CASH)->sole()
+                ->forceFill(['is_active' => true, 'qr_path' => 'race-fixture.png'])->save();
+            $checkout['uri'] = '/api/sham-cash/checkout';
+            $checkout['headers'] = ['HTTP_X_CURRENCY' => 'USD'];
+        }
+
+        $removed = in_array($mutation, ['zero', 'remove', 'clear'], true);
+        $hasOrder = $checkoutFirst || ! $removed;
+        $firstQuantity = $checkoutFirst ? 2 : match ($mutation) {
+            'same' => 4,
+            'different' => 2,
+            'quantity' => 3,
+            default => 0,
+        };
+        $secondQuantity = ! $checkoutFirst && $mutation === 'different' ? 1 : 0;
+        $total = 50 * $firstQuantity + 65 * $secondQuantity + 10;
+        $checkout['payload'] += ['expected_total' => (string) $total, 'expected_currency' => 'USD'];
+        $responses = $this->coordinateRace(
+            fn (Connection $connection) => $this->assertNotNull($connection->table('carts')->where('id', $cart->id)->lockForUpdate()->first()),
+            $checkoutFirst ? [$checkout, $change] : [$change, $checkout],
+            ordered: true,
+        );
+        [$ordered, $changed] = $checkoutFirst ? $responses : array_reverse($responses);
+        $changeStatus = match ($mutation) {
+            'same' => $checkoutFirst ? 201 : 200,
+            'different' => 201,
+            'quantity', 'zero', 'remove' => $checkoutFirst ? 404 : 200,
+            'clear' => 200,
+        };
+        $this->assertSame($changeStatus, $changed['status'], json_encode($changed));
+        $this->assertSame($hasOrder ? 200 : 422, $ordered['status'], json_encode($ordered));
+        $this->assertSame(10 - $firstQuantity, $stockFirst->fresh()->quantity);
+        $this->assertSame(10 - $secondQuantity, $stockSecond->fresh()->quantity);
+        $this->assertDatabaseCount('sale_orders', (int) $hasOrder);
+        $this->assertDatabaseCount('payments', (int) $hasOrder);
+        $this->assertDatabaseEmpty('invoices');
+        if ($hasOrder) {
+            $order = SaleOrders::findOrFail($ordered['json']['order']['id']);
+            $expected = [$first->id => $firstQuantity];
+            if ($secondQuantity) {
+                $expected[$second->id] = $secondQuantity;
+            }
+            $this->assertSame($expected, $order->sale_order_items()->orderBy('product_variant_id')->pluck('quantity', 'product_variant_id')->all());
+            $this->assertSame($total.'.0000', $order->payableAmount());
+            $this->assertSame('pending', $order->payment->status);
+        }
+        $remaining = match (true) {
+            $checkoutFirst && $mutation === 'same' => [$first->id => 2],
+            $checkoutFirst && $mutation === 'different' => [$second->id => 1],
+            default => [],
+        };
+        $this->assertSame($remaining, $cart->cartitems()->pluck('quantity', 'product_variant_id')->all());
+    }
+
+    public function test_concurrent_first_add_creates_one_cart_and_preserves_both_additions(): void
+    {
+        $buyer = $this->auditUser();
+        [$variant, $inventory] = $this->auditVariant();
+        $call = $this->callFor($buyer, 'POST', '/api/Cartuser', ['product_variant_id' => $variant->id, 'quantity' => 2]);
+        $this->assertDatabaseEmpty('carts');
+
+        $this->assertStatuses([201, 200], $this->race('inventories', [$inventory->id], $call, $call));
+        $cart = Cart::where('user_id', $buyer->id)->sole();
+        $this->assertSame(4, $cart->cartitems()->sole()->quantity);
+        $this->assertSame(10, $inventory->fresh()->quantity);
+    }
+
+    public function test_concurrent_account_creates_map_database_identity_conflicts_to_validation_errors(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $owner = User::factory()->create()->assignRole('super_admin');
+        $identity = [
+            'f_name' => 'Race', 'l_name' => 'Test', 'email' => 'race-identity@example.test',
+            'phone' => '+963944567890', 'password' => 'password', 'password_confirmation' => 'password',
+        ];
+        $register = ['method' => 'POST', 'uri' => '/api/reg', 'payload' => $identity];
+        $admin = $this->callFor($owner, 'POST', '/api/userAdmin', [...$identity, 'email' => ' RACE-IDENTITY@EXAMPLE.TEST ', 'phone' => '0944 567 890']);
+        $barrier = fn () => DB::table('users')->insert([
+            ...collect($identity)->except('password_confirmation')->all(), 'password' => 'uncommitted',
+        ]);
+        $responses = $this->coordinateRace($barrier, [$register, $admin]);
+        $this->assertStatuses([201, 422], $responses);
+        $rejected = collect($responses)->firstWhere('status', 422);
+        $this->assertNotEmpty(array_intersect(['email', 'phone'], array_keys($rejected['json']['errors'])));
+        $this->assertSame('+963944567890', User::where('email', $identity['email'])->sole()->phone);
+
+        $register['payload']['email'] = 'race-other@example.test';
+        $admin['payload']['email'] = 'race-other-admin@example.test';
+        $register['payload']['phone'] = '+963944123456';
+        $admin['payload']['phone'] = '0944 123 456';
+        $responses = $this->coordinateRace(fn () => DB::table('users')->insert([
+            'f_name' => 'Race', 'l_name' => 'Test', 'password' => 'uncommitted',
+            'email' => 'placeholder@example.test', 'phone' => '+963944123456',
+        ]), [$register, $admin]);
+        $this->assertStatuses([201, 422], $responses);
+        $this->assertArrayHasKey('phone', collect($responses)->firstWhere('status', 422)['json']['errors']);
+        User::where('phone', '+963944123456')->sole();
+    }
+
+    public static function loginOrders(): iterable
+    {
+        yield 'login queued first' => [true];
+        yield 'account change queued first' => [false];
+    }
+
+    #[DataProvider('loginOrders')]
+    public function test_old_password_cannot_leave_a_usable_token_after_concurrent_password_change(bool $loginFirst): void
+    {
+        $user = $this->auditUser();
+        $login = ['method' => 'POST', 'uri' => '/api/login', 'payload' => ['email' => $user->email, 'password' => 'password123']];
+        $update = $this->callFor($user, 'PUT', '/api/userme', [
+            'current_password' => 'password123', 'password' => 'changed-password', 'password_confirmation' => 'changed-password',
+        ]);
+        $responses = $this->coordinateRace(
+            fn (Connection $connection) => $this->assertNotNull($connection->table('users')->where('id', $user->id)->lockForUpdate()->first()),
+            $loginFirst ? [$login, $update] : [$update, $login],
+            ordered: true,
+        );
+        [$loggedIn, $updated] = $loginFirst ? $responses : array_reverse($responses);
+        $this->assertSame(200, $updated['status'], json_encode($updated));
+        $this->assertSame($loginFirst ? 200 : 401, $loggedIn['status']);
+        $this->assertTrue(Hash::check('changed-password', $user->fresh()->password));
+        $this->assertSame(0, $user->tokens()->count());
+        if ($loginFirst) {
+            $this->withToken($loggedIn['json']['Token'])->getJson('/api/userme')->assertUnauthorized();
+        }
+    }
+
+    #[DataProvider('loginOrders')]
+    public function test_workspace_change_serializes_with_concurrent_token_issuance(bool $loginFirst): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $store = Store::where('slug', Store::DEFAULT_SLUG)->firstOrFail();
+        $actor = User::factory()->create()->assignRole('super_admin');
+        $user = User::factory()->create()->assignRole('user');
+        $login = ['method' => 'POST', 'uri' => '/api/login', 'payload' => ['email' => $user->email, 'password' => 'password', 'audience' => 'workspace']];
+        $assign = $this->callFor($actor, 'PUT', "/api/admin/stores/{$store->id}/manager", ['user_id' => $user->id]);
+        $responses = $this->coordinateRace(
+            fn (Connection $connection) => $this->assertNotNull($connection->table('users')->where('id', $user->id)->lockForUpdate()->first()),
+            $loginFirst ? [$login, $assign] : [$assign, $login],
+            ordered: true,
+        );
+        [$loggedIn, $assigned] = $loginFirst ? $responses : array_reverse($responses);
+        $this->assertSame(200, $assigned['status'], json_encode($assigned));
+        $this->assertSame(200, $loggedIn['status'], json_encode($loggedIn));
+        $this->assertSame($loginFirst ? 'shop' : 'manager', $loggedIn['json']['workspace']);
+        $this->assertSame($loginFirst ? 0 : 1, $user->tokens()->count());
+        $response = $this->withToken($loggedIn['json']['Token'])->getJson('/api/admin/manager-session');
+        if ($loginFirst) {
+            $response->assertUnauthorized();
+        } else {
+            $response->assertOk()->assertJsonPath('store.id', $store->id);
+        }
     }
 
     public function test_concurrent_cancellations_restock_once(): void
@@ -218,7 +408,7 @@ class PostgresCommerceConcurrencyTest extends TestCase
 
     private function callFor(User $actor, string $method, string $uri, array $payload = []): array
     {
-        return ['token' => $actor->createToken('postgres-race')->plainTextToken, 'method' => $method, 'uri' => $uri, 'payload' => $payload];
+        return ['token' => $actor->createToken('postgres-race', ['*'], now()->addHour())->plainTextToken, 'method' => $method, 'uri' => $uri, 'payload' => $payload];
     }
 
     private function assertStatuses(array $expected, array $responses): void
@@ -228,37 +418,36 @@ class PostgresCommerceConcurrencyTest extends TestCase
 
     private function race(string $table, array $rows, array ...$calls): array
     {
+        return $this->coordinateRace(
+            fn (Connection $connection) => $this->assertCount(count($rows), $connection->table($table)->whereIn('id', $rows)->orderBy('id')->lockForUpdate()->get()),
+            $calls,
+        );
+    }
+
+    private function coordinateRace(Closure $barrier, array $calls, bool $ordered = false): array
+    {
         $connection = DB::connection();
         $connection->beginTransaction();
         $processes = [];
         $names = [];
         try {
-            $this->assertCount(count($rows), $connection->table($table)->whereIn('id', $rows)->orderBy('id')->lockForUpdate()->get());
+            $barrier($connection);
             foreach ($calls as $call) {
                 $name = 'phase02-race-'.bin2hex(random_bytes(8));
                 $names[] = $name;
                 $process = new Process([PHP_BINARY, base_path('tests/Support/postgres-http-worker.php')], base_path(), [
                     'APP_ENV' => 'testing', 'APP_KEY' => 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
                     'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => ':memory:', 'DB_URL' => '',
-                ], json_encode($call + ['name' => $name], JSON_THROW_ON_ERROR), 20);
+                ], json_encode($call + ['name' => $name], JSON_THROW_ON_ERROR), 40);
                 $processes[] = $process;
                 $process->start();
+                if ($ordered) {
+                    $this->waitForBlockedWorkers($connection, $names, $processes);
+                }
             }
-            $deadline = hrtime(true) + 12_000_000_000;
-            do {
-                $connection->selectOne('select pg_stat_clear_snapshot()');
-                $blocked = $connection->select("select application_name from pg_stat_activity where wait_event_type = 'Lock' and application_name in (?, ?)", $names);
-                if (count($blocked) === count($names)) {
-                    break;
-                }
-                foreach ($processes as $process) {
-                    if (! $process->isRunning()) {
-                        $this->fail('Worker exited before acquiring the transaction barrier: '.$process->getOutput().' '.$process->getErrorOutput());
-                    }
-                }
-                usleep(25_000);
-            } while (hrtime(true) < $deadline);
-            $this->assertCount(count($names), $blocked, 'Both HTTP requests must hold independent connections waiting on PostgreSQL locks.');
+            if (! $ordered) {
+                $this->waitForBlockedWorkers($connection, $names, $processes);
+            }
         } finally {
             $connection->rollBack();
         }
@@ -268,5 +457,24 @@ class PostgresCommerceConcurrencyTest extends TestCase
 
             return json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
         }, $processes);
+    }
+
+    private function waitForBlockedWorkers(Connection $connection, array $names, array $processes): void
+    {
+        $deadline = hrtime(true) + 12_000_000_000;
+        do {
+            $connection->selectOne('select pg_stat_clear_snapshot()');
+            $blocked = $connection->table('pg_stat_activity')->whereIn('application_name', $names)->where('wait_event_type', 'Lock')->get();
+            if (count($blocked) === count($names)) {
+                return;
+            }
+            foreach ($processes as $process) {
+                if (! $process->isRunning()) {
+                    $this->fail('Worker exited before reaching the transaction barrier: '.$process->getOutput().' '.$process->getErrorOutput());
+                }
+            }
+            usleep(25_000);
+        } while (hrtime(true) < $deadline);
+        $this->assertCount(count($names), $blocked, 'Each HTTP request must hold an independent connection waiting on a PostgreSQL lock.');
     }
 }

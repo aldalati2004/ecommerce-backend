@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Customers\UpdateAccount;
+use App\Domain\Customers\AccountIdentity;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
@@ -90,7 +91,8 @@ class UserController extends Controller
                 properties: [
                     new OA\Property(property: 'f_name', type: 'string', example: 'Moh'),
                     new OA\Property(property: 'l_name', type: 'string', example: 'Ali'),
-                    new OA\Property(property: 'email', type: 'string', example: 'user@example.com'),
+                    new OA\Property(property: 'email', description: 'Trimmed and lowercased before checking uniqueness.', type: 'string', example: 'user@example.com'),
+                    new OA\Property(property: 'phone', description: 'Optional valid Syrian local or international number with country code. Stored in E.164 and must be unique.', type: 'string', nullable: true, example: '+963944567890'),
                     new OA\Property(property: 'password', type: 'string', example: 'secret123'),
                     new OA\Property(property: 'password_confirmation', type: 'string', example: 'secret123'),
                 ]
@@ -98,12 +100,12 @@ class UserController extends Controller
         )
     )]
     #[OA\Response(response: 201, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminUserStore'))]
-    #[OA\Response(response: 422, description: 'Validation error')]
+    #[OA\Response(response: 422, description: 'Invalid fields or an email or phone already reserved by an account')]
     public function store(StoreUserRequest $request)
     {
 
         $validate = $request->validated();
-        $user = User::create($validate);
+        $user = AccountIdentity::write(fn () => User::create($validate));
 
         return response()->json(['massage' => 'تم انشاء مستخدم جديد بنجاح', 'id' => $user->id], 201);
     }
@@ -127,6 +129,7 @@ class UserController extends Controller
                 new OA\Property(property: 'phone', description: 'Optional. A valid Syrian local or international number, unique except for the target account.', type: 'string', example: '0944 123 456'),
                 new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
                 new OA\Property(property: 'password_confirmation', type: 'string', format: 'password'),
+                new OA\Property(property: 'current_password', description: 'Required only when changing your own password. The change invalidates the affected account’s tokens and sessions.', type: 'string', format: 'password'),
             ])
         )
     )]
@@ -136,7 +139,7 @@ class UserController extends Controller
     public function update(UpdateUserRequest $request, int $id, UpdateAccount $account)
     {
         $user = User::findOrFail($id);
-        $account->update($user, $request->validated());
+        $user = $account->update($user, $request->validated(), $request->user());
 
         return response()->json(['message' => 'تم تحديث المستخدم بنجاح', 'user' => $user], 200);
     }
