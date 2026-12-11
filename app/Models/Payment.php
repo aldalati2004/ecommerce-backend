@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Domain\Payments\ShamCashCurrency;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToStore;
-use App\Domain\Payments\ShamCashCurrency;
 use App\Support\StoreContext;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -20,8 +20,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Hidden(['sham_cash_qr_path', 'provider_transaction_id', 'payment_method_name', 'payment_method_code', 'underpaid_amount'])]
 class Payment extends Model
 {
-    use BelongsToStore;
     use BelongsToBranch;
+    use BelongsToStore;
     use SoftDeletes;
 
     public static function confirmedShamCashReferenceExists(string $reference): bool
@@ -44,6 +44,13 @@ class Payment extends Model
             ? $this->payment_method_code === PaymentMethod::CASH
                 || ($this->payment_method_code === null && strtolower($this->payment_method_name) === PaymentMethod::CASH)
             : (bool) $this->paymentMethod()->withTrashed()->first()?->isCash();
+    }
+
+    public function recordedMethodCode(): ?string
+    {
+        return $this->payment_method_name !== null
+            ? $this->payment_method_code
+            : $this->paymentMethod()->withTrashed()->value('code');
     }
 
     public function scopeCollectableAtCashier(Builder $query): Builder

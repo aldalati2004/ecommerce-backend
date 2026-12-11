@@ -5421,7 +5421,15 @@
                         }
                     },
                     "404": [],
-                    "422": []
+                    "422": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrderCancellationValidation"
+                                }
+                            }
+                        }
+                    }
                 },
                 "security": [
                     {
@@ -5553,7 +5561,8 @@
                                 "type": "object"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "responses": {
                     "200": {
@@ -5803,7 +5812,15 @@
                     },
                     "403": [],
                     "404": [],
-                    "422": []
+                    "422": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrderCancellationValidation"
+                                }
+                            }
+                        }
+                    }
                 },
                 "security": [
                     {
@@ -6945,6 +6962,7 @@
                 "App\\Http\\Middleware\\StartDashboardApiSession",
                 "App\\Http\\Middleware\\ResolveStore",
                 "App\\Http\\Middleware\\ResolveCurrency",
+                "Illuminate\\Routing\\Middleware\\ThrottleRequests:api-login",
                 "Illuminate\\Routing\\Middleware\\SubstituteBindings"
             ],
             "constraints": [],
@@ -7055,7 +7073,23 @@
                     },
                     "401": [],
                     "403": [],
-                    "422": []
+                    "422": [],
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReviewedMessage"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    }
                 },
                 "security": []
             }
@@ -9843,6 +9877,33 @@
                     "content": {
                         "application/json": {
                             "schema": {
+                                "properties": {
+                                    "email": {
+                                        "format": "email",
+                                        "maxLength": 255,
+                                        "type": "string"
+                                    },
+                                    "f_name": {
+                                        "maxLength": 50,
+                                        "type": "string"
+                                    },
+                                    "l_name": {
+                                        "maxLength": 50,
+                                        "type": "string"
+                                    },
+                                    "password": {
+                                        "format": "password",
+                                        "minLength": 8,
+                                        "type": "string"
+                                    },
+                                    "password_confirmation": {
+                                        "format": "password",
+                                        "type": "string"
+                                    },
+                                    "phone": {
+                                        "type": "string"
+                                    }
+                                },
                                 "type": "object"
                             }
                         }
@@ -9926,7 +9987,6 @@
                                         "type": "string"
                                     },
                                     "phone": {
-                                        "minLength": 10,
                                         "type": "string"
                                     }
                                 },
@@ -10187,6 +10247,29 @@
                 "name",
                 "symbol",
                 "rate"
+            ],
+            "type": "object"
+        },
+        "OrderCancellationValidation": {
+            "properties": {
+                "errors": {
+                    "properties": {
+                        "order": {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        }
+                    },
+                    "type": "object"
+                },
+                "message": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "message",
+                "errors"
             ],
             "type": "object"
         },
@@ -11758,6 +11841,9 @@
                 },
                 "sale_order": {
                     "properties": {
+                        "address": {
+                            "$ref": "#/components/schemas/ReviewedHistoricalAddress"
+                        },
                         "address_id": {
                             "type": "integer"
                         },
@@ -13107,7 +13193,7 @@
                     "items": {
                         "properties": {
                             "address": {
-                                "$ref": "#/components/schemas/ReviewedAddress"
+                                "$ref": "#/components/schemas/ReviewedHistoricalAddress"
                             },
                             "address_id": {
                                 "type": "integer"
@@ -13324,6 +13410,9 @@
         },
         "ReviewedAdminSaleOrdersShow": {
             "properties": {
+                "address": {
+                    "$ref": "#/components/schemas/ReviewedHistoricalAddress"
+                },
                 "address_id": {
                     "type": "integer"
                 },
@@ -13360,7 +13449,18 @@
                     "type": "integer"
                 },
                 "invoice": {
-                    "$ref": "#/components/schemas/ReviewedInvoice"
+                    "anyOf": [
+                        {
+                            "$ref": "#/components/schemas/ReviewedInvoice"
+                        },
+                        {
+                            "enum": [
+                                null
+                            ],
+                            "nullable": true,
+                            "type": "string"
+                        }
+                    ]
                 },
                 "payment": {
                     "properties": {
@@ -14856,6 +14956,40 @@
                 },
                 "symbol": {
                     "type": "string"
+                }
+            },
+            "type": "object"
+        },
+        "ReviewedHistoricalAddress": {
+            "nullable": true,
+            "properties": {
+                "address_line": {
+                    "type": "string"
+                },
+                "city": {
+                    "type": "string"
+                },
+                "country": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "deleted_at": {
+                    "nullable": true,
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "postal_code": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
                 }
             },
             "type": "object"
@@ -16871,6 +17005,9 @@
                 },
                 "sale_order": {
                     "properties": {
+                        "address": {
+                            "$ref": "#/components/schemas/ReviewedHistoricalAddress"
+                        },
                         "address_id": {
                             "type": "integer"
                         },
@@ -16941,12 +17078,26 @@
                             ]
                         },
                         "total_local": {
-                            "nullable": true,
-                            "type": "number"
+                            "anyOf": [
+                                {
+                                    "nullable": true,
+                                    "type": "number"
+                                },
+                                {
+                                    "type": "string"
+                                }
+                            ]
                         },
                         "total_usd": {
-                            "nullable": true,
-                            "type": "number"
+                            "anyOf": [
+                                {
+                                    "nullable": true,
+                                    "type": "number"
+                                },
+                                {
+                                    "type": "string"
+                                }
+                            ]
                         },
                         "updated_at": {
                             "type": "string"
@@ -17708,7 +17859,7 @@
         "ReviewedUserSaleOrdersShow": {
             "properties": {
                 "address": {
-                    "$ref": "#/components/schemas/ReviewedAddress"
+                    "$ref": "#/components/schemas/ReviewedHistoricalAddress"
                 },
                 "address_id": {
                     "type": "integer"

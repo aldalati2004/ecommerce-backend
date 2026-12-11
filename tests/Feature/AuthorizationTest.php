@@ -63,7 +63,7 @@ class AuthorizationTest extends TestCase
         ]);
     }
 
-    private function makeOrder(User $user, bool $withInvoice = true, bool $withPayment = false): SaleOrders
+    private function makeOrder(User $user, bool $withInvoice = true, bool $withPayment = false, bool $collected = false): SaleOrders
     {
         $shipping = ShippingMethods::firstOrCreate(
             ['name' => 'Standard'],
@@ -73,7 +73,7 @@ class AuthorizationTest extends TestCase
             'user_id' => $user->id,
             'address_id' => $this->makeAddress($user)->id,
             'shipping_method_id' => $shipping->id,
-            'status' => 'pending',
+            'status' => $collected ? 'paid' : 'pending',
             'shipping_cost' => 10,
             'total' => 100,
         ]);
@@ -86,13 +86,14 @@ class AuthorizationTest extends TestCase
             ]);
         }
 
-        if ($withPayment) {
+        if ($withPayment || $collected) {
             $method = PaymentMethod::firstOrCreate(['name' => 'Cash'], ['description' => null]);
             Payment::create([
                 'sale_order_id' => $order->id,
                 'payment_method_id' => $method->id,
                 'amount' => 100,
-                'status' => 'pending',
+                'status' => $collected ? 'paid' : 'pending',
+                'paid_at' => $collected ? now() : null,
             ]);
         }
 
@@ -141,7 +142,7 @@ class AuthorizationTest extends TestCase
     {
         $userA = $this->makeUser();
         $userB = $this->makeUser();
-        $orderB = $this->makeOrder($userB);
+        $orderB = $this->makeOrder($userB, collected: true);
         $invoiceB = Invoices::where('sale_order_id', $orderB->id)->first();
 
         Sanctum::actingAs($userA);
@@ -152,7 +153,7 @@ class AuthorizationTest extends TestCase
     public function test_user_can_show_own_invoice(): void
     {
         $user = $this->makeUser();
-        $order = $this->makeOrder($user);
+        $order = $this->makeOrder($user, collected: true);
         $invoice = Invoices::where('sale_order_id', $order->id)->first();
 
         Sanctum::actingAs($user);
@@ -264,15 +265,16 @@ class AuthorizationTest extends TestCase
     {
         $userA = $this->makeUser();
         $userB = $this->makeUser();
+        $paid = $this->makeOrder($userA, collected: true);
         $this->makeOrder($userA);
-        $this->makeOrder($userB);
-        $this->makeOrder($userB);
+        $this->makeOrder($userB, collected: true);
+        $this->makeOrder($userB, collected: true);
 
         Sanctum::actingAs($userA);
 
         $response = $this->getJson('/api/invoices');
         $response->assertOk();
-        $this->assertCount(1, $response->json());
+        $response->assertJsonCount(1)->assertJsonPath('0.sale_order_id', $paid->id);
     }
 
     public function test_admin_invoice_show_returns_404_for_missing_invoice(): void

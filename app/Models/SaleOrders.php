@@ -5,16 +5,30 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToStore;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['user_id', 'address_id', 'shipping_method_id', 'status', 'shipping_cost', 'total', 'currency_code', 'exchange_rate', 'total_usd', 'total_local', 'shipping_cost_local'])]
+#[Fillable(['user_id', 'address_id', 'address_snapshot', 'shipping_method_id', 'status', 'shipping_cost', 'total', 'currency_code', 'exchange_rate', 'total_usd', 'total_local', 'shipping_cost_local'])]
+#[Hidden(['address_snapshot'])]
 
 class SaleOrders extends Model
 {
-    use BelongsToStore;
     use BelongsToBranch;
+    use BelongsToStore;
     use SoftDeletes;
+
+    protected function casts(): array
+    {
+        return ['address_snapshot' => 'array'];
+    }
+
+    public function withHistoricalAddress(): static
+    {
+        $address = $this->address_snapshot['address'] ?? null;
+
+        return $this->setRelation('address', $address === null ? null : collect($address));
+    }
 
     public function shippingMethod()
     {

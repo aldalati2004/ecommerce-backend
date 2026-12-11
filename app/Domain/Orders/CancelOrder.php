@@ -21,8 +21,17 @@ class CancelOrder
                 throw ValidationException::withMessages(['order' => __('orders.cancel_unavailable')]);
             }
 
-            foreach ($order->sale_order_items as $item) {
-                inventory::where('product_variant_id', $item->product_variant_id)->increment('quantity', $item->quantity);
+            $quantities = $order->sale_order_items->groupBy('product_variant_id')
+                ->map(fn ($items) => $items->sum('quantity'));
+            $inventory = inventory::withoutGlobalScopes(['store', 'branch'])
+                ->where('store_id', $order->store_id)->where('branch_id', $order->branch_id)
+                ->whereIn('product_variant_id', $quantities->keys())->orderBy('product_variant_id')
+                ->lockForUpdate()->get()->keyBy('product_variant_id');
+            if ($inventory->count() !== $quantities->count()) {
+                throw ValidationException::withMessages(['order' => __('orders.cancel_inventory_missing')]);
+            }
+            foreach ($inventory as $variantId => $record) {
+                $record->increment('quantity', $quantities[$variantId]);
             }
             $order->update(['status' => 'cancelled']);
             $order->shipment?->forceFill(['status' => 'cancelled'])->save();

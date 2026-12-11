@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Domain\Customers\CustomerEmail;
 use App\Domain\Customers\CustomerPhone;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -17,7 +18,7 @@ class RegisterRequest extends FormRequest
         $email = $this->input('email');
         $phone = $this->input('phone');
         $this->merge([
-            'email' => is_string($email) ? strtolower($email) : $email,
+            'email' => CustomerEmail::normalize($email) ?? $email,
             'phone' => CustomerPhone::normalize($phone) ?? $phone,
         ]);
     }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Customers\UpdateAccount;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
@@ -119,17 +120,23 @@ class UserController extends Controller
     #[OA\RequestBody(
         content: new OA\MediaType(
             mediaType: 'application/json',
-            schema: new OA\Schema(type: 'object')
+            schema: new OA\Schema(type: 'object', properties: [
+                new OA\Property(property: 'f_name', type: 'string', maxLength: 50),
+                new OA\Property(property: 'l_name', type: 'string', maxLength: 50),
+                new OA\Property(property: 'email', type: 'string', format: 'email', maxLength: 255),
+                new OA\Property(property: 'phone', description: 'Optional. A valid Syrian local or international number, unique except for the target account.', type: 'string', example: '0944 123 456'),
+                new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
+                new OA\Property(property: 'password_confirmation', type: 'string', format: 'password'),
+            ])
         )
     )]
     #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminUserUpdate'))]
     #[OA\Response(response: 404, description: 'Not found')]
     #[OA\Response(response: 422, description: 'Validation error')]
-    public function update(UpdateUserRequest $request, int $id)
+    public function update(UpdateUserRequest $request, int $id, UpdateAccount $account)
     {
         $user = User::findOrFail($id);
-        $validate = $request->validated();
-        $user->update($validate);
+        $account->update($user, $request->validated());
 
         return response()->json(['message' => 'تم تحديث المستخدم بنجاح', 'user' => $user], 200);
     }

@@ -2,6 +2,8 @@
 
 namespace Tests\Audit;
 
+use App\Models\Invoices;
+use App\Models\SaleOrders;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Audit\Support\AuditFixtures;
 use Tests\TestCase;
@@ -23,34 +25,34 @@ class KInvoicesTest extends TestCase
         $this->postJson('/api/saleOrder', [
             'address_id' => $address->id, 'shipping_method_id' => $shipping->id,
         ])->assertOk();
-        $order = \App\Models\SaleOrders::sole();
+        $order = SaleOrders::sole();
         $this->assertDatabaseEmpty('invoices');
         $this->asUser($this->auditAdmin(['confirm payment']));
         $data = ['amount' => $order->payableAmount(), 'currency_code' => $order->currency_code];
         $this->patchJson("/api/payments/{$order->payment->id}/confirm", $data)->assertOk();
-        $invoice = \App\Models\Invoices::sole();
+        $invoice = Invoices::sole();
         $this->assertNotEmpty($invoice->invoice_number);
         $this->patchJson("/api/payments/{$order->payment->id}/confirm", $data)->assertOk();
-        $this->assertSame($invoice->id, \App\Models\Invoices::sole()->id);
+        $this->assertSame($invoice->id, Invoices::sole()->id);
     }
 
     public function test_user_lists_only_own_invoices(): void
     {
         $a = $this->auditUser();
         $b = $this->auditUser();
-        $orderA = $this->auditOrder($a);
-        $orderB = $this->auditOrder($b);
+        $orderA = $this->auditOrder($a, ['status' => 'paid', 'payment_status' => 'paid']);
+        $this->auditOrder($b, ['status' => 'paid', 'payment_status' => 'paid']);
         $this->asUser($a);
         $res = $this->getJson('/api/invoices');
         $res->assertOk();
-        $this->assertCount(1, $res->json('data') ?? $res->json());
+        $res->assertJsonCount(1)->assertJsonPath('0.id', $orderA->invoice->id);
     }
 
     public function test_user_cannot_view_other_users_invoice(): void
     {
         $a = $this->auditUser();
         $b = $this->auditUser();
-        $orderB = $this->auditOrder($b);
+        $orderB = $this->auditOrder($b, ['status' => 'paid', 'payment_status' => 'paid']);
         $invoiceB = $orderB->invoice;
         $this->asUser($a);
         $this->getJson("/api/invoices/{$invoiceB->id}")->assertStatus(404);

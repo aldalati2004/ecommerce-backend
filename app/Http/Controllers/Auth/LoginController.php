@@ -55,13 +55,14 @@ class LoginController extends Controller
     #[OA\Response(response: 401, description: 'Invalid credentials')]
     #[OA\Response(response: 403, description: 'Confirm the email code before signing in. Phone sign-in returns verification_email after valid credentials.')]
     #[OA\Response(response: 422, description: 'Validation error')]
+    #[OA\Response(response: 429, description: 'Too many attempts for this identity or network address. Respect Retry-After.', headers: [
+        new OA\Header(header: 'Retry-After', schema: new OA\Schema(type: 'integer')),
+    ], content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     public function login(LoginRequest $request)
     {
         $validate = $request->validated();
         $phone = $validate['phone'] ?? null;
-        $user = $phone === null
-            ? User::where('email', $validate['email'])->first()
-            : User::where('phone', $phone)->first();
+        $user = $phone === null ? $this->findByEmail($validate['email']) : User::where('phone', $phone)->first();
         if (! $user || ! Hash::check($validate['password'], $user->password)) {
             return response()->json(['message' => $phone === null ? 'E-mail or password is incorrect ' : __('auth.failed')], 401);
         }
@@ -126,5 +127,12 @@ class LoginController extends Controller
             : $user->createToken($audience.'_panel', ['*'], now()->addHours(12))->plainTextToken;
 
         return response()->json(['message' => 'Login successful', 'Token' => $token], 200);
+    }
+
+    private function findByEmail(string $email): ?User
+    {
+        $matches = User::whereRaw('LOWER(email) = ?', [$email])->limit(2)->get();
+
+        return $matches->count() === 1 ? $matches->first() : null;
     }
 }

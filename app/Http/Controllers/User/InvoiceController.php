@@ -11,7 +11,7 @@ class InvoiceController extends Controller
 {
     #[OA\Get(
         path: '/api/invoices',
-        description: 'List my invoices',
+        description: 'List my invoices for collected payments.',
         summary: 'List my invoices',
         security: [['Bearer' => []]],
         tags: ['User - Invoices'],
@@ -29,7 +29,7 @@ class InvoiceController extends Controller
 
     #[OA\Get(
         path: '/api/invoices/{id}',
-        description: 'Get my invoice',
+        description: 'Get a collected invoice with the order shipping address when available.',
         summary: 'Get my invoice',
         security: [['Bearer' => []]],
         tags: ['User - Invoices'],
@@ -45,6 +45,7 @@ class InvoiceController extends Controller
             ->whereHas('saleOrder', fn ($query) => $query->where('user_id', Auth::id()))
             ->with('saleOrder')
             ->findOrFail($id);
+        $invoice->saleOrder?->withHistoricalAddress();
 
         return response()->json($invoice, 200);
     }

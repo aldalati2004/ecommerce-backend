@@ -678,6 +678,7 @@ use OpenApi\Attributes as OA;
             property: 'sale_order',
             type: 'object',
             properties: [
+                new OA\Property(property: 'address', ref: '#/components/schemas/ReviewedHistoricalAddress'),
                 new OA\Property(property: 'address_id', type: 'integer'),
                 new OA\Property(property: 'branch_id', type: 'integer'),
                 new OA\Property(property: 'created_at', type: 'string'),
@@ -1219,7 +1220,7 @@ use OpenApi\Attributes as OA;
             items: new OA\Items(
                 type: 'object',
                 properties: [
-                    new OA\Property(property: 'address', ref: '#/components/schemas/ReviewedAddress'),
+                    new OA\Property(property: 'address', ref: '#/components/schemas/ReviewedHistoricalAddress'),
                     new OA\Property(property: 'address_id', type: 'integer'),
                     new OA\Property(property: 'branch_id', type: 'integer'),
                     new OA\Property(property: 'created_at', type: 'string'),
@@ -1279,6 +1280,7 @@ use OpenApi\Attributes as OA;
     schema: 'ReviewedAdminSaleOrdersShow',
     type: 'object',
     properties: [
+        new OA\Property(property: 'address', ref: '#/components/schemas/ReviewedHistoricalAddress'),
         new OA\Property(property: 'address_id', type: 'integer'),
         new OA\Property(property: 'branch_id', type: 'integer'),
         new OA\Property(property: 'can_cancel', type: 'boolean'),
@@ -1288,7 +1290,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'deleted_at', type: 'string', nullable: true),
         new OA\Property(property: 'exchange_rate', anyOf: [new OA\Schema(type: 'number'), new OA\Schema(type: 'string')]),
         new OA\Property(property: 'id', type: 'integer'),
-        new OA\Property(property: 'invoice', ref: '#/components/schemas/ReviewedInvoice'),
+        new OA\Property(property: 'invoice', anyOf: [new OA\Schema(ref: '#/components/schemas/ReviewedInvoice'), new OA\Schema(type: 'string', nullable: true, enum: [null])]),
         new OA\Property(
             property: 'payment',
             type: 'object',

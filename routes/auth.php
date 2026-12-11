@@ -1,8 +1,8 @@
 <?php
 
-use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\CustomerPasswordResetController;
 use App\Http\Controllers\Auth\EmailVerificationController;
+use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\RegistrationPhoneController;
 use Illuminate\Support\Facades\Route;
@@ -16,4 +16,4 @@ Route::middleware('throttle:10,1')->prefix('email')->group(function () {
     Route::post('verify', [EmailVerificationController::class, 'verify']);
     Route::post('resend', [EmailVerificationController::class, 'resend']);
 });
-Route::post('login', [LoginController::class, 'login']);
+Route::post('login', [LoginController::class, 'login'])->middleware('throttle:api-login');

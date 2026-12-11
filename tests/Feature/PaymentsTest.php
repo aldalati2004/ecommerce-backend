@@ -769,15 +769,15 @@ class PaymentsTest extends TestCase
         $this->assertEquals($method->id, $payment->payment_method_id);
         $this->assertSame('pending', $payment->status);
         $this->assertNull($payment->paid_at);
+        $this->assertDatabaseMissing('invoices', ['sale_order_id' => $order->id]);
 
         Permission::firstOrCreate(['name' => 'confirm payment', 'guard_name' => 'web']);
         $admin = $this->makeUser();
         $admin->givePermissionTo('confirm payment');
         Sanctum::actingAs($admin);
-        $confirmation = $method->isCash()
-            ? ['amount' => $order->payableAmount(), 'currency_code' => $order->currency_code]
-            : [];
-        $this->patchJson("/api/payments/{$payment->id}/confirm", $confirmation)->assertOk();
+        $confirmation = ['amount' => $order->payableAmount(), 'currency_code' => $order->currency_code];
+        $this->patchJson("/api/payments/{$payment->id}/confirm", $confirmation)->assertOk()
+            ->assertJsonPath('invoice.sale_order_id', $order->id);
 
         $this->assertSame('paid', $payment->refresh()->status);
         $this->assertNotNull($payment->paid_at);

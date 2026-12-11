@@ -5,11 +5,6 @@ on:
   push:
     branches: [main, phase-02-testing-api-audit]
   workflow_dispatch:
-    inputs:
-      known_issues:
-        description: Run the tracked, currently failing application checks
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -79,11 +74,8 @@ jobs:
           php artisan l5-swagger:generate
           git diff --exit-code -- storage/api-docs/api-docs.json
           git ls-files -z '*.php' | xargs -0 -n1 php -l
-          php vendor/bin/pint --test tests/Support tests/Database tests/KnownIssues tests/Feature/ApiContractTest.php tests/Feature/AdminCartDetailTest.php app/Http/Docs/Schemas/AdminCartSchema.php
+          php vendor/bin/pint --test tests/Support tests/Database tests/Feature/ApiContractTest.php tests/Feature/AdminCartDetailTest.php app/Http/Docs/Schemas/AdminCartSchema.php
           php artisan route:list --json
-      - name: Tracked issues for future phases
-        if: github.event_name == 'workflow_dispatch' && inputs.known_issues && matrix.php == '8.5' && matrix.database == 'sqlite'
-        run: php artisan test --testsuite=KnownIssues
 
   dependency-audit:
     runs-on: ubuntu-24.04

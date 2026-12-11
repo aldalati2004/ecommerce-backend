@@ -24,9 +24,6 @@
         <testsuite name="DatabaseCompatibility">
             <directory>tests/Database</directory>
         </testsuite>
-        <testsuite name="KnownIssues">
-            <directory>tests/KnownIssues</directory>
-        </testsuite>
     </testsuites>
     <source>
         <include>

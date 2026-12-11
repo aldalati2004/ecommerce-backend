@@ -68,6 +68,7 @@ class InvoiceController extends Controller
     public function show(int $id)
     {
         $invoice = Invoices::with(['saleOrder'])->findOrFail($id);
+        $invoice->saleOrder?->withHistoricalAddress();
 
         return response()->json($invoice, 200);
     }

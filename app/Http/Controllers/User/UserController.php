@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\User;
 
+use App\Domain\Customers\UpdateAccount;
 use App\Domain\Customers\VerifyCustomerEmail;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\UpdateUserRequest;
@@ -44,7 +45,7 @@ class UserController extends Controller
                 new OA\Property(property: 'f_name', type: 'string', maxLength: 50),
                 new OA\Property(property: 'l_name', type: 'string', maxLength: 50),
                 new OA\Property(property: 'email', type: 'string', format: 'email', maxLength: 255),
-                new OA\Property(property: 'phone', type: 'string', minLength: 10),
+                new OA\Property(property: 'phone', description: 'Optional. A valid Syrian local or international number, saved in E.164 and unique per account.', type: 'string', example: '0944 123 456'),
                 new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
                 new OA\Property(property: 'password_confirmation', description: 'Required to match password when it is supplied.', type: 'string', format: 'password'),
             ])
@@ -54,11 +55,10 @@ class UserController extends Controller
     #[OA\Response(response: 401, description: 'Authentication required')]
     #[OA\Response(response: 403, description: 'Email confirmation required or account is outside the permitted scope')]
     #[OA\Response(response: 422, description: 'Validation error')]
-    public function update(UpdateUserRequest $request, VerifyCustomerEmail $verification)
+    public function update(UpdateUserRequest $request, VerifyCustomerEmail $verification, UpdateAccount $account)
     {
         $user = $request->user();
-        $validate = $request->validated();
-        $user->update($validate);
+        $account->update($user, $request->validated());
 
         if ($user->wasChanged('email') && $user->needsEmailVerification()) {
             $sent = $verification->send($user->email);

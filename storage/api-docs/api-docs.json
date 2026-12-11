@@ -2074,7 +2074,8 @@
                     }
                 ],
                 "requestBody": {
-                    "description": "Required for direct cash and Sham Cash. Include transfer_reference for Sham Cash only.",
+                    "description": "Confirm the exact collected amount and currency for cash, Sham Cash, or a legacy manual method. Include transfer_reference for Sham Cash only.",
+                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
@@ -2084,7 +2085,7 @@
                                 ],
                                 "properties": {
                                     "transfer_reference": {
-                                        "description": "Required for Sham Cash. Omit for direct cash.",
+                                        "description": "Required for Sham Cash. Omit for other methods.",
                                         "type": "string"
                                     },
                                     "amount": {
@@ -3007,7 +3008,14 @@
                         "description": "Not found"
                     },
                     "422": {
-                        "description": "The order has been paid, shipped, cancelled or has a submitted transfer"
+                        "description": "Cancellation is unavailable or required inventory is missing. No changes are committed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrderCancellationValidation"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -4362,6 +4370,35 @@
                     "content": {
                         "application/json": {
                             "schema": {
+                                "properties": {
+                                    "f_name": {
+                                        "type": "string",
+                                        "maxLength": 50
+                                    },
+                                    "l_name": {
+                                        "type": "string",
+                                        "maxLength": 50
+                                    },
+                                    "email": {
+                                        "type": "string",
+                                        "format": "email",
+                                        "maxLength": 255
+                                    },
+                                    "phone": {
+                                        "description": "Optional. A valid Syrian local or international number, unique except for the target account.",
+                                        "type": "string",
+                                        "example": "0944 123 456"
+                                    },
+                                    "password": {
+                                        "type": "string",
+                                        "format": "password",
+                                        "minLength": 8
+                                    },
+                                    "password_confirmation": {
+                                        "type": "string",
+                                        "format": "password"
+                                    }
+                                },
                                 "type": "object"
                             }
                         }
@@ -5312,6 +5349,23 @@
                     },
                     "422": {
                         "description": "Validation error"
+                    },
+                    "429": {
+                        "description": "Too many attempts for this identity or network address. Respect Retry-After.",
+                        "headers": {
+                            "Retry-After": {
+                                "schema": {
+                                    "type": "integer"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReviewedMessage"
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -7362,7 +7416,7 @@
                     "User - Invoices"
                 ],
                 "summary": "List my invoices",
-                "description": "List my invoices",
+                "description": "List my invoices for collected payments.",
                 "operationId": "4af250cffb2aedb33af41e64aae0bf42",
                 "parameters": [
                     {
@@ -7394,7 +7448,7 @@
                     "User - Invoices"
                 ],
                 "summary": "Get my invoice",
-                "description": "Get my invoice",
+                "description": "Get a collected invoice with the order shipping address when available.",
                 "operationId": "1ef7b1a718ab285840c4bad38de802a7",
                 "parameters": [
                     {
@@ -7796,7 +7850,14 @@
                         "description": "Order not found for this customer"
                     },
                     "422": {
-                        "description": "The order can no longer be cancelled"
+                        "description": "Cancellation is unavailable or required inventory is missing. No changes are committed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrderCancellationValidation"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -8057,8 +8118,9 @@
                                         "maxLength": 255
                                     },
                                     "phone": {
+                                        "description": "Optional. A valid Syrian local or international number, saved in E.164 and unique per account.",
                                         "type": "string",
-                                        "minLength": 10
+                                        "example": "0944 123 456"
                                     },
                                     "password": {
                                         "type": "string",
@@ -8472,6 +8534,32 @@
                     "is_base": {
                         "type": "boolean",
                         "example": true
+                    }
+                },
+                "type": "object"
+            },
+            "OrderCancellationValidation": {
+                "required": [
+                    "message",
+                    "errors"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "errors": {
+                        "properties": {
+                            "order": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "example": [
+                                    "This order could not be cancelled because inventory is missing for an item. Contact the store."
+                                ]
+                            }
+                        },
+                        "type": "object"
                     }
                 },
                 "type": "object"
@@ -9962,6 +10050,9 @@
                     },
                     "sale_order": {
                         "properties": {
+                            "address": {
+                                "$ref": "#/components/schemas/ReviewedHistoricalAddress"
+                            },
                             "address_id": {
                                 "type": "integer"
                             },
@@ -11327,7 +11418,7 @@
                         "items": {
                             "properties": {
                                 "address": {
-                                    "$ref": "#/components/schemas/ReviewedAddress"
+                                    "$ref": "#/components/schemas/ReviewedHistoricalAddress"
                                 },
                                 "address_id": {
                                     "type": "integer"
@@ -11528,6 +11619,9 @@
             },
             "ReviewedAdminSaleOrdersShow": {
                 "properties": {
+                    "address": {
+                        "$ref": "#/components/schemas/ReviewedHistoricalAddress"
+                    },
                     "address_id": {
                         "type": "integer"
                     },
@@ -11564,7 +11658,18 @@
                         "type": "integer"
                     },
                     "invoice": {
-                        "$ref": "#/components/schemas/ReviewedInvoice"
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ReviewedInvoice"
+                            },
+                            {
+                                "type": "string",
+                                "enum": [
+                                    null
+                                ],
+                                "nullable": true
+                            }
+                        ]
                     },
                     "payment": {
                         "properties": {
@@ -14262,6 +14367,42 @@
                 },
                 "type": "object"
             },
+            "ReviewedHistoricalAddress": {
+                "description": "Shipping address captured at checkout, or a best-effort legacy copy. Null when unavailable.",
+                "properties": {
+                    "address_line": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "type": "string",
+                        "example": "Damascus"
+                    },
+                    "country": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "deleted_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "postal_code": {
+                        "type": "string"
+                    },
+                    "updated_at": {
+                        "type": "string"
+                    },
+                    "user_id": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "nullable": true
+            },
             "ReviewedBrand": {
                 "properties": {
                     "created_at": {
@@ -15108,6 +15249,9 @@
                     },
                     "sale_order": {
                         "properties": {
+                            "address": {
+                                "$ref": "#/components/schemas/ReviewedHistoricalAddress"
+                            },
                             "address_id": {
                                 "type": "integer"
                             },
@@ -15178,12 +15322,26 @@
                                 ]
                             },
                             "total_local": {
-                                "type": "number",
-                                "nullable": true
+                                "anyOf": [
+                                    {
+                                        "type": "number",
+                                        "nullable": true
+                                    },
+                                    {
+                                        "type": "string"
+                                    }
+                                ]
                             },
                             "total_usd": {
-                                "type": "number",
-                                "nullable": true
+                                "anyOf": [
+                                    {
+                                        "type": "number",
+                                        "nullable": true
+                                    },
+                                    {
+                                        "type": "string"
+                                    }
+                                ]
                             },
                             "updated_at": {
                                 "type": "string"
@@ -15945,7 +16103,7 @@
             "ReviewedUserSaleOrdersShow": {
                 "properties": {
                     "address": {
-                        "$ref": "#/components/schemas/ReviewedAddress"
+                        "$ref": "#/components/schemas/ReviewedHistoricalAddress"
                     },
                     "address_id": {
                         "type": "integer"

@@ -21,6 +21,23 @@ use OpenApi\Attributes as OA;
     ],
 )]
 #[OA\Schema(
+    schema: 'ReviewedHistoricalAddress',
+    description: 'Shipping address captured at checkout, or a best-effort legacy copy. Null when unavailable.',
+    nullable: true,
+    type: 'object',
+    properties: [
+        new OA\Property(property: 'address_line', type: 'string'),
+        new OA\Property(property: 'city', type: 'string', example: 'Damascus'),
+        new OA\Property(property: 'country', type: 'string'),
+        new OA\Property(property: 'created_at', type: 'string'),
+        new OA\Property(property: 'deleted_at', type: 'string', nullable: true),
+        new OA\Property(property: 'id', type: 'integer'),
+        new OA\Property(property: 'postal_code', type: 'string'),
+        new OA\Property(property: 'updated_at', type: 'string'),
+        new OA\Property(property: 'user_id', type: 'integer'),
+    ],
+)]
+#[OA\Schema(
     schema: 'ReviewedBrand',
     type: 'object',
     properties: [

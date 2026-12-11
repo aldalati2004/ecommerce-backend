@@ -103,10 +103,12 @@ class ManageOrderReturns
         $amount = $this->refunds->calculate($order, $item, $alreadyReceived, (int) $return->quantity);
 
         if ($restock) {
-            if (! $item->productVariant) {
+            if (! $item->productVariant()->where('store_id', $order->store_id)->exists()) {
                 throw ValidationException::withMessages(['restock' => __('orders.restock_unavailable')]);
             }
-            $stock = inventory::firstOrCreate(['product_variant_id' => $item->product_variant_id], ['quantity' => 0]);
+            $scope = ['store_id' => $order->store_id, 'branch_id' => $order->branch_id, 'product_variant_id' => $item->product_variant_id];
+            DB::table('inventories')->insertOrIgnore($scope + ['quantity' => 0, 'created_at' => now(), 'updated_at' => now()]);
+            $stock = inventory::withoutGlobalScopes(['store', 'branch'])->where($scope)->lockForUpdate()->firstOrFail();
             $stock->increaseStock((int) $return->quantity);
         }
         $return->forceFill(['restocked' => $restock, 'refund_amount' => (string) $amount, 'received_at' => now()]);

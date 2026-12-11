@@ -160,6 +160,7 @@ use OpenApi\Attributes as OA;
             property: 'sale_order',
             type: 'object',
             properties: [
+                new OA\Property(property: 'address', ref: '#/components/schemas/ReviewedHistoricalAddress'),
                 new OA\Property(property: 'address_id', type: 'integer'),
                 new OA\Property(property: 'branch_id', type: 'integer'),
                 new OA\Property(property: 'created_at', type: 'string'),
@@ -173,8 +174,8 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'status', type: 'string'),
                 new OA\Property(property: 'store_id', type: 'integer'),
                 new OA\Property(property: 'total', anyOf: [new OA\Schema(type: 'number'), new OA\Schema(type: 'string')]),
-                new OA\Property(property: 'total_local', type: 'number', nullable: true),
-                new OA\Property(property: 'total_usd', type: 'number', nullable: true),
+                new OA\Property(property: 'total_local', anyOf: [new OA\Schema(type: 'number', nullable: true), new OA\Schema(type: 'string')]),
+                new OA\Property(property: 'total_usd', anyOf: [new OA\Schema(type: 'number', nullable: true), new OA\Schema(type: 'string')]),
                 new OA\Property(property: 'updated_at', type: 'string'),
                 new OA\Property(property: 'user_id', type: 'integer'),
             ],
@@ -417,7 +418,7 @@ use OpenApi\Attributes as OA;
     schema: 'ReviewedUserSaleOrdersShow',
     type: 'object',
     properties: [
-        new OA\Property(property: 'address', ref: '#/components/schemas/ReviewedAddress'),
+        new OA\Property(property: 'address', ref: '#/components/schemas/ReviewedHistoricalAddress'),
         new OA\Property(property: 'address_id', type: 'integer'),
         new OA\Property(property: 'branch_id', type: 'integer'),
         new OA\Property(property: 'can_cancel', type: 'boolean'),

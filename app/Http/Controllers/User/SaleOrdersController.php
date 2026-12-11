@@ -6,6 +6,7 @@ use App\Domain\Currency\CurrencyConverter;
 use App\Domain\Orders\CancelOrder;
 use App\Domain\Orders\CheckoutTotals;
 use App\Domain\Orders\ManageOrderReturns;
+use App\Domain\Orders\OrderAddressSnapshot;
 use App\Domain\Orders\OrderNotifications;
 use App\Domain\Payments\ShamCashCurrency;
 use App\Http\Controllers\Controller;
@@ -83,7 +84,6 @@ class SaleOrdersController extends Controller
                 'sale_order_items',
                 'payment.paymentMethod',
                 'invoice' => fn ($query) => $query->visibleToCustomer(),
-                'address',
                 'shippingMethod',
                 'shipment',
                 'returns',
@@ -94,14 +94,14 @@ class SaleOrdersController extends Controller
         $order->setAttribute('can_cancel', $order->canCancel());
         $order->setAttribute('can_return', $order->canRequestReturn());
 
-        return response()->json($order, 200);
+        return response()->json($order->withHistoricalAddress(), 200);
     }
 
     #[OA\Patch(path: '/api/my-orders/{id}/cancel', summary: 'Cancel my pending order before shipment', operationId: 'cancelMyOrder', security: [['Bearer' => []]], tags: ['User - Orders'])]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
     #[OA\Response(response: 200, description: 'Order cancelled and reserved inventory released', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserSaleOrdersCancel'))]
     #[OA\Response(response: 404, description: 'Order not found for this customer')]
-    #[OA\Response(response: 422, description: 'The order can no longer be cancelled')]
+    #[OA\Response(response: 422, description: 'Cancellation is unavailable or required inventory is missing. No changes are committed.', content: new OA\JsonContent(ref: '#/components/schemas/OrderCancellationValidation'))]
     public function cancel(Request $request, int $id, CancelOrder $cancellation)
     {
         return $cancellation->cancel($id, $request->user()->id);
@@ -231,29 +231,24 @@ class SaleOrdersController extends Controller
             $shipping = ShippingMethods::findOrFail(
                 $request->validated('shipping_method_id')
             );
-            $address = Address::findOrFail(
-                $request->validated('address_id')
-            );
-
-            if ((int) $address->user_id !== (int) $user->id) {
+            $address = Address::where('user_id', $user->id)->lockForUpdate()->find($request->validated('address_id'));
+            if (! $address) {
                 throw ValidationException::withMessages([
                     'address_id' => 'Address does not belong to user',
                 ]);
             }
 
-            foreach ($cart->cartitems as $item) {
-                $inventoryRecord = inventory::where(
-                    'product_variant_id',
-                    $item->product_variant_id
-                )->lockForUpdate()->first();
-
-                if (! $inventoryRecord) {
+            $quantities = $cart->cartitems->groupBy('product_variant_id')->map(fn ($items) => $items->sum('quantity'));
+            $stock = inventory::whereIn('product_variant_id', $quantities->keys())->orderBy('product_variant_id')
+                ->lockForUpdate()->get()->keyBy('product_variant_id');
+            foreach ($quantities as $variantId => $quantity) {
+                if (! isset($stock[$variantId])) {
                     throw ValidationException::withMessages([
                         'items' => 'Inventory record not found for a product in your cart',
                     ]);
                 }
 
-                if ($inventoryRecord->quantity < (int) $item->quantity) {
+                if ($stock[$variantId]->quantity < $quantity) {
                     throw ValidationException::withMessages([
                         'items' => 'Insufficient stock for a product in your cart',
                     ]);
@@ -289,6 +284,7 @@ class SaleOrdersController extends Controller
                 'user_id' => $user->id,
                 'shipping_method_id' => $shipping->id,
                 'address_id' => $address->id,
+                'address_snapshot' => OrderAddressSnapshot::capture($address),
                 'status' => 'pending',
                 'shipping_cost' => $shipping->cost,
                 'total' => $totalLocal,
@@ -298,10 +294,6 @@ class SaleOrdersController extends Controller
                 'total_local' => $totalLocal,
                 'shipping_cost_local' => $amounts['shipping'],
             ]);
-            if (! $isShamCash && ! $paymentMethod->isCash()) {
-                $saleorder->issueInvoice();
-            }
-
             $payment = Payment::create([
                 'sale_order_id' => $saleorder->id,
                 'payment_method_id' => $paymentMethod->id,
@@ -332,13 +324,8 @@ class SaleOrdersController extends Controller
                     ]
                 );
             }
-            foreach ($cart->cartitems as $item) {
-                $inventoryRecord = inventory::where(
-                    'product_variant_id',
-                    $item->product_variant_id
-                )->lockForUpdate()->first();
-
-                $inventoryRecord->decrement('quantity', $item->quantity);
+            foreach ($stock as $variantId => $inventoryRecord) {
+                $inventoryRecord->decrement('quantity', $quantities[$variantId]);
             }
 
             $cart->cartitems()->delete();
@@ -347,7 +334,7 @@ class SaleOrdersController extends Controller
             $this->notifications->staff($saleorder, 'new_order', collectable: $payment->isCash() ? $payment : null);
 
             return [$saleorder, $payment];
-        });
+        }, 3);
 
         $response = [
             'message' => 'Order created successfully',
@@ -375,6 +362,9 @@ class SaleOrdersController extends Controller
         }
 
         foreach ($cart->cartitems as $item) {
+            if ($item->quantity < 1) {
+                throw ValidationException::withMessages(['cart' => 'Cart item quantities must be positive']);
+            }
             if (! $item->productVariants?->product?->is_active) {
                 throw ValidationException::withMessages(['cart' => 'A product in your cart is no longer available']);
             }
