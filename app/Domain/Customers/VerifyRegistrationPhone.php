@@ -25,7 +25,7 @@ final class VerifyRegistrationPhone
             return false;
         }
 
-        if (DB::table('users')->where('phone', $phone)->exists()) {
+        if (! AccountIdentity::phoneAvailable($phone)) {
             return true;
         }
 

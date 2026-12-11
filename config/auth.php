@@ -3,6 +3,10 @@
 use App\Models\User;
 
 return [
+    'api_login' => [
+        'identity_attempts_per_minute' => (int) env('API_LOGIN_IDENTITY_ATTEMPTS', 8),
+        'ip_attempts_per_minute' => (int) env('API_LOGIN_IP_ATTEMPTS', 300),
+    ],
 
     /*
     |--------------------------------------------------------------------------

@@ -5,6 +5,7 @@ return [
     'shipping_transition' => 'Update shipment stages in order.',
     'tracking_required' => 'Enter a carrier and tracking number to record shipment.',
     'cancel_unavailable' => 'Cancellation is available for pending orders before shipment and transfer submission.',
+    'cancel_inventory_missing' => 'This order could not be cancelled because inventory is missing for an item. Contact the store.',
     'return_unavailable' => 'A return can be requested after delivery and payment confirmation.',
     'return_quantity' => 'The quantity exceeds the units still eligible for return on this line.',
     'return_transition' => 'Use the next stage in the return workflow.',

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Domain\Customers\CustomerEmail;
 use App\Domain\Customers\CustomerPhone;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -14,6 +15,9 @@ class LoginRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (($email = CustomerEmail::normalize($this->input('email'))) !== null) {
+            $this->merge(['email' => $email]);
+        }
         if ($phone = CustomerPhone::normalize($this->input('phone'))) {
             $this->merge(['phone' => $phone]);
         }

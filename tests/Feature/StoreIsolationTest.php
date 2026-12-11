@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Brand;
 use App\Models\Category;
-use App\Models\Currency;
 use App\Models\inventory;
 use App\Models\Payment;
 use App\Models\Product;
@@ -16,8 +15,9 @@ use App\Support\BranchStaff;
 use Database\Seeders\CurrencySeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
@@ -316,7 +316,7 @@ class StoreIsolationTest extends TestCase
         $shamUrl = '/api/payments/'.$sham['sham_cash']['payment_id'].'/confirm';
         $this->assertDatabaseMissing('invoices', ['sale_order_id' => $cashOrder]);
         $this->assertDatabaseMissing('invoices', ['sale_order_id' => $shamOrder]);
-        $expectedAmount = \Illuminate\Support\Facades\DB::getDriverName() === 'pgsql' ? '22.9800' : '22.98';
+        $expectedAmount = DB::getDriverName() === 'pgsql' ? '22.9800' : '22.98';
         $this->assertSame($expectedAmount, (string) $cashPayment->amount);
 
         Sanctum::actingAs($cashier->fresh());
@@ -337,7 +337,7 @@ class StoreIsolationTest extends TestCase
         $this->postJson('/api/admin/payment-methods/sham-cash/qr')->assertForbidden();
         $this->getJson('/api/Admininventory')->assertForbidden();
         $this->getJson('/api/Admincurrencies')->assertForbidden();
-        $this->getJson('/api/Admininvoices')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/Admininvoices')->assertOk()->assertJsonCount(0, 'data');
 
         $details = ['amount' => '22.98', 'currency_code' => 'USD'];
         $this->patchJson($cashUrl)->assertUnprocessable()->assertJsonValidationErrors(['amount', 'currency_code']);
@@ -356,20 +356,21 @@ class StoreIsolationTest extends TestCase
             ->assertJsonPath('data.sale_order.status', 'paid')->assertJsonPath('data.collected_by', $cashier->id)->json('invoice.id');
         $this->patchJson($shamUrl, $shamDetails)->assertOk()->assertJsonPath('invoice.id', $shamInvoice);
         $this->getJson("/api/Admininvoices/{$shamInvoice}")->assertOk();
-        $this->getJson('/api/Admininvoices?filter[search]=inv-')->assertOk()->assertJsonCount(3, 'data');
-        $this->assertDatabaseCount('invoices', 3);
+        $this->getJson('/api/Admininvoices?filter[search]=inv-')->assertOk()->assertJsonCount(2, 'data');
+        $this->assertDatabaseCount('invoices', 2);
+        $this->assertDatabaseMissing('invoices', ['sale_order_id' => $bankOrder]);
 
         Sanctum::actingAs($owner);
         $mainInvoice = $this->patchJson("/api/payments/{$mainPayment->id}/confirm", ['amount' => '11.99', 'currency_code' => 'USD'], $main)
             ->assertOk()->json('invoice.id');
         $this->getJson('/api/Admininvoices', $main)->assertOk()->assertJsonCount(1, 'data');
-        $this->getJson('/api/Admininvoices', $east)->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson('/api/Admininvoices', $east)->assertOk()->assertJsonCount(2, 'data');
 
         Sanctum::actingAs($manager);
         $this->patchJson("/api/notifications/{$cashierNotice}/read", [], $east)->assertNotFound();
         $this->getJson('/api/notifications', $east)->assertOk()->assertJsonCount(4, 'data');
         $this->getJson('/api/Admininvoices', $main)->assertOk()->assertJsonCount(1, 'data');
-        $this->getJson('/api/Admininvoices', $east)->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson('/api/Admininvoices', $east)->assertOk()->assertJsonCount(2, 'data');
         $this->patchJson($cashUrl, $details, $east)->assertOk()
             ->assertJsonPath('invoice.id', $cashInvoice)->assertJsonPath('data.collected_by', $cashier->id);
 
@@ -386,7 +387,7 @@ class StoreIsolationTest extends TestCase
         $this->patchJson('/api/notifications/'.$inbox[0]['id'].'/read', [], $main)->assertNotFound();
         $this->getJson("/api/my-orders/{$shamOrder}/sham-cash", $east)->assertOk()->assertJsonPath('invoice.id', $shamInvoice);
         $this->getJson("/api/my-orders/{$cashOrder}", $east)->assertOk()->assertJsonPath('invoice.id', $cashInvoice);
-        $this->assertDatabaseCount('invoices', 4);
+        $this->assertDatabaseCount('invoices', 3);
     }
 
     private function catalog(Store $store): array

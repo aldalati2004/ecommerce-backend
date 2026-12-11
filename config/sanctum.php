@@ -52,6 +52,9 @@ return [
 
     'expiration' => null,
 
+    'staff_token_hours' => env('SANCTUM_STAFF_TOKEN_HOURS', 12),
+    'customer_token_hours' => env('SANCTUM_CUSTOMER_TOKEN_HOURS', 24),
+
     /*
     |--------------------------------------------------------------------------
     | Token Prefix

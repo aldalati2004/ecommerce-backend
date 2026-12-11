@@ -28,7 +28,6 @@ class SaleOrdersController extends Controller
     {
         $saleOrder = QueryBuilder::for(SaleOrders::query()->with([
             'user',
-            'address',
             'shippingMethod',
             'shipment',
         ]))
@@ -67,7 +66,7 @@ class SaleOrdersController extends Controller
             ->paginate(10)
             ->appends(request()->query());
 
-        return response()->json($saleOrder, 200);
+        return response()->json($saleOrder->through(fn (SaleOrders $order) => $order->withHistoricalAddress()), 200);
     }
 
     #[OA\Get(
@@ -88,7 +87,7 @@ class SaleOrdersController extends Controller
         $saleOrder->setAttribute('can_ship', $saleOrder->canShip());
         $saleOrder->setAttribute('can_cancel', $saleOrder->canCancel());
 
-        return response()->json($saleOrder, 200);
+        return response()->json($saleOrder->withHistoricalAddress(), 200);
     }
 
     #[OA\Patch(
@@ -103,7 +102,7 @@ class SaleOrdersController extends Controller
     #[OA\Response(response: 200, description: 'Order cancelled', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminSaleOrdersCancelOrder'))]
     #[OA\Response(response: 403, description: 'Forbidden')]
     #[OA\Response(response: 404, description: 'Not found')]
-    #[OA\Response(response: 422, description: 'The order has been paid, shipped, cancelled or has a submitted transfer')]
+    #[OA\Response(response: 422, description: 'Cancellation is unavailable or required inventory is missing. No changes are committed.', content: new OA\JsonContent(ref: '#/components/schemas/OrderCancellationValidation'))]
     public function Cancel_Order(int $order_id, CancelOrder $cancellation)
     {
         return response()->json([

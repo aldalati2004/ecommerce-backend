@@ -8,7 +8,9 @@ use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\SaleOrders;
 use App\Models\User;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use OpenApi\Attributes as OA;
 
@@ -53,32 +55,37 @@ class PaymentController extends Controller
         $validated = $request->validated();
         /** @var User $user */
         $user = Auth::user();
-        $order = SaleOrders::where('user_id', $user->id)
-            ->findOrFail($validated['sale_order_id']);
+        $order = DB::transaction(function () use ($validated, $user) {
+            $order = SaleOrders::where('user_id', $user->id)->lockForUpdate()->findOrFail($validated['sale_order_id']);
+            if ($order->payment()->withTrashed()->exists()) {
+                throw new HttpResponseException(
+                    response()->json(['message' => 'A payment already exists for this order'], 422)
+                );
+            }
+            if ($order->status !== 'pending') {
+                throw ValidationException::withMessages(['sale_order_id' => 'This order cannot accept a payment.']);
+            }
 
-        if ($order->payment()->exists()) {
-            return response()->json([
-                'message' => 'A payment already exists for this order',
-            ], 422);
-        }
+            $method = PaymentMethod::availableAtCheckout()
+                ->where(fn ($methods) => $methods->whereNull('code')->orWhere('code', PaymentMethod::CASH))
+                ->find($validated['payment_method_id']);
+            if (! $method) {
+                throw ValidationException::withMessages(['payment_method_id' => 'This method is unavailable for this payment endpoint. Select Sham Cash at checkout.']);
+            }
 
-        $method = PaymentMethod::availableAtCheckout()
-            ->where(fn ($methods) => $methods->whereNull('code')->orWhere('code', PaymentMethod::CASH))
-            ->find($validated['payment_method_id']);
-        if (! $method) {
-            throw ValidationException::withMessages(['payment_method_id' => 'This method is unavailable for this payment endpoint. Select Sham Cash at checkout.']);
-        }
+            $order->payment()->create([
+                'payment_method_id' => $method->id,
+                'payment_method_name' => $method->name,
+                'payment_method_code' => $method->code,
+                'amount' => $order->payableAmount(),
+                'status' => 'pending',
+                'currency_code' => $order->currency_code ?? 'USD',
+                'exchange_rate' => $order->exchange_rate ?? 1,
+                'amount_usd' => $order->total_usd ?? $order->total,
+            ]);
 
-        $order->payment()->create([
-            'payment_method_id' => $method->id,
-            'payment_method_name' => $method->name,
-            'payment_method_code' => $method->code,
-            'amount' => $order->total_local ?? $order->total,
-            'status' => 'pending',
-            'currency_code' => $order->currency_code ?? 'USD',
-            'exchange_rate' => $order->exchange_rate ?? 1,
-            'amount_usd' => $order->total_usd ?? $order->total,
-        ]);
+            return $order;
+        }, 3);
 
         return response()->json(
             ['message' => 'the Payment successful', $order],

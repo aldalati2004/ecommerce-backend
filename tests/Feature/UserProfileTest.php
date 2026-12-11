@@ -61,6 +61,7 @@ class UserProfileTest extends TestCase
         Sanctum::actingAs($user);
 
         $this->putJson('/api/userme', [
+            'current_password' => 'password',
             'password' => 'newpassword123',
             'password_confirmation' => 'newpassword123',
         ])->assertOk();

@@ -2,18 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Domain\Orders\OrderNotifications;
 use App\Domain\Payments\ConfirmCashPayment;
 use App\Domain\Payments\ConfirmShamCashPayment;
 use App\Domain\Reports\ReportBound;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\PaymentResource;
 use App\Models\Payment;
-use App\Models\PaymentMethod;
-use App\Models\SaleOrders;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use OpenApi\Attributes as OA;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -21,8 +17,6 @@ use Spatie\QueryBuilder\QueryBuilder;
 
 class PaymentController extends Controller
 {
-    public function __construct(private readonly OrderNotifications $notifications) {}
-
     #[OA\Get(
         path: '/api/payments',
         description: 'List payments in the selected branch, including their saved prices, currency and collector. Cashiers see only direct cash and Sham Cash in their assigned branch.',
@@ -103,7 +97,7 @@ class PaymentController extends Controller
         summary: 'Confirm payment',
         operationId: 'confirmMerchantPayment',
         security: [['Bearer' => []]],
-        requestBody: new OA\RequestBody(description: 'Required for direct cash and Sham Cash. Include transfer_reference for Sham Cash only.', content: new OA\JsonContent(
+        requestBody: new OA\RequestBody(description: 'Confirm the exact collected amount and currency for cash, Sham Cash, or a legacy manual method. Include transfer_reference for Sham Cash only.', required: true, content: new OA\JsonContent(
             examples: [
                 new OA\Examples(example: 'sham_cash', summary: 'Sham Cash', value: [
                     'transfer_reference' => 'DEMO-301', 'amount' => '150000', 'currency_code' => 'SYP',
@@ -112,7 +106,7 @@ class PaymentController extends Controller
             ],
             required: ['amount', 'currency_code'],
             properties: [
-                new OA\Property(property: 'transfer_reference', type: 'string', description: 'Required for Sham Cash. Omit for direct cash.'),
+                new OA\Property(property: 'transfer_reference', type: 'string', description: 'Required for Sham Cash. Omit for other methods.'),
                 new OA\Property(property: 'amount', type: 'string', example: '150000'),
                 new OA\Property(property: 'currency_code', type: 'string', description: 'Currency actually received.', example: 'SYP'),
             ],
@@ -130,68 +124,36 @@ class PaymentController extends Controller
     {
         $existing = $this->visiblePayments($request)->findOrFail($id);
         $isShamCash = $existing->isShamCash();
-        if ($isShamCash || $existing->isCash()) {
-            $data = $request->validate([
-                'transfer_reference' => $isShamCash
-                    ? ['required', 'string', 'max:100', 'regex:/\A[A-Za-z0-9][A-Za-z0-9_-]*\z/']
-                    : ['prohibited'],
-                'amount' => ['required', 'string', 'regex:/\A\d{1,12}(?:\.\d{1,4})?\z/'],
-                'currency_code' => ['required', 'string', 'regex:/\A[A-Z]{3}\z/'],
-            ]);
+        $data = $request->validate([
+            'transfer_reference' => $isShamCash
+                ? ['required', 'string', 'max:100', 'regex:/\A[A-Za-z0-9][A-Za-z0-9_-]*\z/']
+                : ['prohibited'],
+            'amount' => ['required', 'string', 'regex:/\A\d{1,12}(?:\.\d{1,4})?\z/'],
+            'currency_code' => ['required', 'string', 'regex:/\A[A-Z]{3}\z/'],
+        ]);
 
-            if ($isShamCash && ! $existing->merchant_reference) {
-                throw ValidationException::withMessages(['payment' => 'This order does not have a checkout reference.']);
-            }
+        if ($isShamCash && ! $existing->merchant_reference) {
+            throw ValidationException::withMessages(['payment' => 'This order does not have a checkout reference.']);
+        }
 
-            $invoice = $isShamCash ? $confirmation->confirm(
+        $collector = $request->user()->id;
+        if ($isShamCash) {
+            $invoice = $confirmation->confirm(
                 $existing->merchant_reference,
                 $data['transfer_reference'],
                 $data['amount'],
                 $data['currency_code'],
                 requireSubmittedReference: true,
-                reviewedBy: $request->user()->id,
-            ) : $cashConfirmation->confirm($existing, $data['amount'], $data['currency_code'], $request->user()->id);
-
-            return (new PaymentResource($existing->refresh()->load(['saleOrder.user', 'paymentMethod'])))
-                ->additional(['invoice' => $invoice]);
+                reviewedBy: $collector,
+            );
+        } elseif ($existing->isCash()) {
+            $invoice = $cashConfirmation->confirm($existing, $data['amount'], $data['currency_code'], $collector);
+        } else {
+            $invoice = $cashConfirmation->confirmLegacy($existing, $data['amount'], $data['currency_code'], $collector);
         }
 
-        $payment = DB::transaction(function () use ($id, $request) {
-            [$order, $payment] = $this->lockOrderAndPayment($id);
-            $methodCode = $payment->paymentMethod()->withTrashed()->value('code');
-
-            if ($order?->status === 'cancelled') {
-                throw ValidationException::withMessages(['payment' => 'The order has been cancelled.']);
-            }
-
-            if ($methodCode === PaymentMethod::VISA_TEST) {
-                throw ValidationException::withMessages(['payment' => 'Visa simulation cannot confirm a real order.']);
-            }
-
-            if (! in_array($payment->status, ['pending', 'failed'], true)) {
-                throw ValidationException::withMessages(['payment' => 'Cannot confirm a payment with status: '.$payment->status]);
-            }
-
-            $payment->forceFill([
-                'status' => 'paid',
-                'paid_at' => now(),
-                'collected_by' => $request->user()->id,
-            ])->save();
-
-            if ($order && $order->status === 'pending') {
-                $order->update(['status' => 'paid']);
-            }
-            if ($order) {
-                $this->notifications->customer($order, 'payment_confirmed');
-            }
-
-            return $payment;
-        });
-
-        return new PaymentResource($payment->load([
-            'saleOrder.user',
-            'paymentMethod',
-        ]));
+        return (new PaymentResource($existing->refresh()->load(['saleOrder.user', 'paymentMethod'])))
+            ->additional(['invoice' => $invoice]);
     }
 
     private function visiblePayments(Request $request): Builder
@@ -200,14 +162,5 @@ class PaymentController extends Controller
             $request->user()->hasRole('store_staff') && ! $request->user()->hasRole('super_admin'),
             fn (Builder $payments) => $payments->collectableAtCashier(),
         );
-    }
-
-    private function lockOrderAndPayment(int $id): array
-    {
-        $orderId = Payment::findOrFail($id)->sale_order_id;
-        $order = SaleOrders::lockForUpdate()->find($orderId);
-        $payment = Payment::lockForUpdate()->findOrFail($id);
-
-        return [$order, $payment];
     }
 }

@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Customers\AccountIdentity;
 use App\Models\StoreBranch;
 use App\Models\User;
 use App\Support\BranchStaff;
 use App\Support\StaffDashboard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class DashboardController extends Controller
@@ -29,18 +31,25 @@ class DashboardController extends Controller
 
     public function login(Request $request)
     {
+        AccountIdentity::normalizeInput($request, 'email');
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::guard('web')->attemptWhen($credentials, fn (User $user) => StaffDashboard::for($user) !== null)) {
-            throw ValidationException::withMessages(['email' => 'بيانات الدخول غير صحيحة أو الحساب ما عنده صلاحية لوحة الإدارة.']);
-        }
+        return DB::transaction(function () use ($request, $credentials) {
+            $user = AccountIdentity::find('email', $credentials['email'], lock: true);
+            if (! Auth::guard('web')->attemptWhen(
+                ['id' => $user?->id, 'password' => $credentials['password']],
+                fn (User $account) => StaffDashboard::for($account) !== null,
+            )) {
+                throw ValidationException::withMessages(['email' => 'بيانات الدخول غير صحيحة أو الحساب ما عنده صلاحية لوحة الإدارة.']);
+            }
 
-        $request->session()->regenerate();
+            $request->session()->regenerate();
 
-        return redirect()->route('panel.index');
+            return redirect()->route('panel.index');
+        }, 3);
     }
 
     public function index(Request $request)

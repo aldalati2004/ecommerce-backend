@@ -21,7 +21,7 @@ class StoreSaleOrder extends FormRequest
                 'required',
                 'integer',
                 Rule::exists('addresses', 'id')
-                    ->where('user_id', $this->user()->id),
+                    ->where('user_id', $this->user()->id)->whereNull('deleted_at'),
             ],
 
             'shipping_method_id' => [

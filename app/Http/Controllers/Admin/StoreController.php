@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Customers\AccountIdentity;
+use App\Domain\Customers\ChangeAccountAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Currency;
 use App\Models\PaymentMethod;
@@ -10,7 +12,6 @@ use App\Models\StoreBranch;
 use App\Models\User;
 use App\Support\BranchStaff;
 use App\Support\CashierAccess;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -151,9 +152,10 @@ class StoreController extends Controller
         ])),
     )]
     #[OA\Parameter(name: 'store', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'The store manager is assigned', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreManager'))]
+    #[OA\Response(response: 200, description: 'The store manager is assigned. Accounts with changed access must sign in again.', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreManager'))]
     public function manager(Request $request, Store $store)
     {
+        AccountIdentity::normalizeInput($request, 'email');
         $data = $request->validate([
             'user_id' => ['required_without:email', 'prohibits:email', 'integer'],
             'email' => ['required_without:user_id', 'prohibits:user_id', 'email', 'max:255'],
@@ -161,7 +163,8 @@ class StoreController extends Controller
 
         return DB::transaction(function () use ($store, $data) {
             $store = Store::lockForUpdate()->findOrFail($store->id);
-            $userId = $data['user_id'] ?? User::where('email', strtolower($data['email']))->firstOrFail()->id;
+            $userId = $data['user_id'] ?? AccountIdentity::find('email', $data['email'], lock: true)?->id;
+            abort_if($userId === null, 404);
 
             return $this->setManager($store, $this->assignableUser($store, $userId));
         }, 3);
@@ -182,32 +185,22 @@ class StoreController extends Controller
     #[OA\Response(response: 422, description: 'Invalid account details or a manager is already assigned')]
     public function createManager(Request $request, Store $store)
     {
-        if (is_string($request->input('email'))) {
-            $request->merge(['email' => strtolower($request->input('email'))]);
-        }
+        AccountIdentity::normalizeInput($request, 'email');
         $data = $request->validate([
             'f_name' => ['required', 'string', 'max:50'],
             'l_name' => ['required', 'string', 'max:50'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['bail', 'required', 'email', 'max:255', AccountIdentity::unique('email')],
             'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
         ]);
 
-        try {
-            $store = DB::transaction(function () use ($store, $data) {
-                $store = Store::lockForUpdate()->findOrFail($store->id);
-                if ($store->manager_id !== null) {
-                    throw ValidationException::withMessages(['manager' => __('This store already has a manager.')]);
-                }
-
-                return $this->setManager($store, User::create($data));
-            }, 3);
-        } catch (UniqueConstraintViolationException $exception) {
-            if (! User::withTrashed()->where('email', $data['email'])->exists()) {
-                throw $exception;
+        $store = AccountIdentity::write(fn () => DB::transaction(function () use ($store, $data) {
+            $store = Store::lockForUpdate()->findOrFail($store->id);
+            if ($store->manager_id !== null) {
+                throw ValidationException::withMessages(['manager' => __('This store already has a manager.')]);
             }
 
-            throw ValidationException::withMessages(['email' => __('validation.unique', ['attribute' => 'email'])]);
-        }
+            return $this->setManager($store, User::create($data));
+        }, 3));
 
         return response()->json($store, 201);
     }
@@ -245,27 +238,28 @@ class StoreController extends Controller
     public function createStaff(Request $request, Store $store)
     {
         $this->authorizeStoreManager($request, $store);
+        AccountIdentity::normalizeInput($request, 'email');
         $data = $request->validate([
             'branch_id' => ['required', 'integer', Rule::exists('store_branches', 'id')->where('store_id', $store->id)],
             'role' => ['required', Rule::in(BranchStaff::ROLES)],
             'f_name' => ['required', 'string', 'max:50'],
             'l_name' => ['required', 'string', 'max:50'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['bail', 'required', 'string', 'email', 'max:255', AccountIdentity::unique('email')],
             'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
             'permissions' => ['prohibited'],
         ]);
 
-        return DB::transaction(function () use ($request, $store, $data) {
+        return AccountIdentity::write(fn () => DB::transaction(function () use ($request, $store, $data) {
             $store = Store::lockForUpdate()->findOrFail($store->id);
             $this->authorizeStoreManager($request, $store);
             $member = new User($data);
             $this->assignBranchStaff($member, $store, $data['role'], (int) $data['branch_id']);
 
             return response()->json($this->staffRecord($member), 201);
-        }, 3);
+        }, 3));
     }
 
-    #[OA\Put(path: '/api/admin/stores/{store}/staff/{user}', summary: 'Change a branch staff assignment', description: 'The store manager can change roles or branches for their employees. Only the platform owner can assign an existing account from outside the team.', operationId: 'assignStoreStaff', security: [['Bearer' => []]], tags: ['Stores'],
+    #[OA\Put(path: '/api/admin/stores/{store}/staff/{user}', summary: 'Change a branch staff assignment', description: 'The store manager can change roles or branches for their employees. Only the platform owner can assign an existing account from outside the team. An account with changed access must sign in again.', operationId: 'assignStoreStaff', security: [['Bearer' => []]], tags: ['Stores'],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['branch_id'], properties: [
             new OA\Property(property: 'branch_id', type: 'integer', example: 1),
             new OA\Property(property: 'role', type: 'string', enum: BranchStaff::ROLES),
@@ -299,7 +293,7 @@ class StoreController extends Controller
     #[OA\Delete(path: '/api/admin/stores/{store}/staff/{user}', summary: 'Remove staff access to a store', operationId: 'removeStoreStaff', security: [['Bearer' => []]], tags: ['Stores'])]
     #[OA\Parameter(name: 'store', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
     #[OA\Parameter(name: 'user', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 204, description: 'Store access removed. The account is retained.')]
+    #[OA\Response(response: 204, description: 'Store access removed. The account is retained and must sign in again.')]
     public function removeStaff(Store $store, int $user)
     {
         DB::transaction(function () use ($store, $user) {
@@ -344,9 +338,7 @@ class StoreController extends Controller
 
     private function assign(User $user, ?Store $store, string $role, ?int $branchId = null): void
     {
-        $user->syncPermissions([]);
-        $user->syncRoles(Role::findOrCreate($role, 'web'));
-        $user->forceFill(['store_id' => $store?->id, 'branch_id' => $branchId])->save();
+        ChangeAccountAccess::assign($user, Role::findOrCreate($role, 'web'), $store?->id, $branchId);
     }
 
     private function assignBranchStaff(User $user, Store $store, string $role, int $branchId): void

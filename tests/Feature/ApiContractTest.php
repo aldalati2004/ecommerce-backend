@@ -164,7 +164,7 @@ class ApiContractTest extends TestCase
         $fields = [];
         foreach ($request->rules() as $name => $rules) {
             $rules = is_string($rules) ? explode('|', $rules) : $rules;
-            if (in_array('required', $rules, true)) {
+            if (in_array('required', $rules, true) && ! in_array('sometimes', $rules, true)) {
                 $fields[] = $name;
                 if (in_array('confirmed', $rules, true)) {
                     $fields[] = $name.'_confirmation';

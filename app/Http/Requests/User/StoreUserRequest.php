@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\User;
 
+use App\Domain\Customers\AccountIdentity;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreUserRequest extends FormRequest
@@ -11,13 +12,18 @@ class StoreUserRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        AccountIdentity::normalizeInput($this, 'email', 'phone');
+    }
+
     public function rules(): array
     {
         return [
             'f_name' => 'required|string|max:50',
             'l_name' => 'required|string|max:50',
-            'email' => 'required|email|unique:users,email',
-            'phone' => ['nullable', 'string', 'regex:/^([0-9\s\-\+\(\)]*)$/', 'min:10'],
+            'email' => ['bail', 'required', 'email', 'max:255', AccountIdentity::unique('email')],
+            'phone' => ['bail', 'nullable', 'string', AccountIdentity::unique('phone')],
             'password' => 'required|string|min:8|confirmed',
 
         ];

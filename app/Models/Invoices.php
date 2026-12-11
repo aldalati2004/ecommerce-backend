@@ -11,14 +11,12 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['sale_order_id', 'store_id', 'branch_id', 'invoice_number', 'issued_at'])]
 class Invoices extends Model
 {
-    use BelongsToStore;
     use BelongsToBranch;
+    use BelongsToStore;
 
     public function scopeVisibleToCustomer(Builder $query): Builder
     {
-        return $query->whereHas('saleOrder', fn (Builder $orders) => $orders
-            ->where(fn (Builder $orders) => $orders->where('status', 'paid')
-                ->orWhereDoesntHave('payment', fn (Builder $payments) => $payments->whereNotNull('merchant_reference'))));
+        return $query->whereHas('saleOrder.payment', fn (Builder $payments) => $payments->withTrashed()->where('status', 'paid'));
     }
 
     public function saleOrder()

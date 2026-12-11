@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
-use App\Domain\Customers\CustomerPhone;
+use App\Domain\Customers\AccountIdentity;
 use Illuminate\Foundation\Http\FormRequest;
 
 class RegisterRequest extends FormRequest
@@ -14,12 +14,7 @@ class RegisterRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $email = $this->input('email');
-        $phone = $this->input('phone');
-        $this->merge([
-            'email' => is_string($email) ? strtolower($email) : $email,
-            'phone' => CustomerPhone::normalize($phone) ?? $phone,
-        ]);
+        AccountIdentity::normalizeInput($this, 'email', 'phone');
     }
 
     public function rules(): array
@@ -27,12 +22,8 @@ class RegisterRequest extends FormRequest
         return [
             'f_name' => 'required|string|max:50',
             'l_name' => 'required|string|max:50',
-            'email' => 'required|email|max:255|unique:users,email',
-            'phone' => ['bail', 'required', 'string', 'regex:/\A\+[1-9][0-9]{5,14}\z/', function ($attribute, $value, $fail) {
-                if (CustomerPhone::normalize($value) !== $value) {
-                    $fail(__('customer_auth.invalid_phone'));
-                }
-            }, 'unique:users,phone'],
+            'email' => ['bail', 'required', 'email', 'max:255', AccountIdentity::unique('email')],
+            'phone' => ['bail', 'required', 'string', AccountIdentity::unique('phone')],
             'phone_code' => [config('services.vonage.verify_customer_phone') ? 'required' : 'nullable', 'string', 'regex:/\A[0-9]{6}\z/'],
             'password' => 'required|string|min:8|confirmed',
         ];

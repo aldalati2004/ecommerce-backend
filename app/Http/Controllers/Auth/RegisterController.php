@@ -25,8 +25,8 @@ class RegisterController extends Controller
                 properties: [
                     new OA\Property(property: 'f_name', type: 'string', example: 'Moh'),
                     new OA\Property(property: 'l_name', type: 'string', example: 'User'),
-                    new OA\Property(property: 'email', type: 'string', format: 'email', example: 'user@example.com'),
-                    new OA\Property(property: 'phone', description: 'Syrian local format or international format with country code', type: 'string', example: '+963944567890'),
+                    new OA\Property(property: 'email', description: 'Trimmed and lowercased before checking uniqueness.', type: 'string', format: 'email', example: 'user@example.com'),
+                    new OA\Property(property: 'phone', description: 'Valid Syrian local number or international number with country code. Stored in E.164 and must be unique.', type: 'string', example: '+963944567890'),
                     new OA\Property(property: 'phone_code', description: 'Six-digit SMS code when registration phone verification is enabled', type: 'string', minLength: 6, maxLength: 6),
                     new OA\Property(property: 'password', type: 'string', format: 'password', example: 'secret123'),
                     new OA\Property(property: 'password_confirmation', type: 'string', format: 'password', example: 'secret123'),
