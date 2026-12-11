@@ -13,12 +13,13 @@ class CCatalogTest extends TestCase
 
     public function test_public_products_exclude_inactive_and_include_active(): void
     {
-        [$v1] = $this->auditVariant(active: true);
-        [$v2] = $this->auditVariant(active: false);
+        [, , $active] = $this->auditVariant(active: true);
+        [, , $inactive] = $this->auditVariant(active: false);
         $res = $this->getJson('/api/productsPublic');
         $res->assertOk();
         $names = collect($res->json('data') ?? $res->json())->pluck('name');
-        $this->assertTrue($names->contains(fn ($n) => str_starts_with($n, 'Audit Product')));
+        $this->assertTrue($names->contains($active->name));
+        $this->assertFalse($names->contains($inactive->name));
     }
 
     public function test_public_product_show_404_for_inactive(): void

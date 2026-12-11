@@ -28,7 +28,7 @@ class ShamCashSandboxController extends Controller
         tags: ['Payment Sandbox'],
     )]
     #[OA\Parameter(name: 'order', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Payment confirmed, with the same invoice on retry')]
+    #[OA\Response(response: 200, description: 'Payment confirmed, with the same invoice on retry', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedStorefrontShamCashSandboxInvoke'))]
     #[OA\Response(response: 404, description: 'Sandbox disabled or order not found for this customer')]
     #[OA\Response(response: 422, description: 'Transfer details do not match or the transaction is already used')]
     public function __invoke(Request $request, int $order, ConfirmShamCashPayment $confirmation)

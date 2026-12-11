@@ -125,11 +125,13 @@ trait AuditFixtures
             'exchange_rate' => 1,
             'unit_price_local' => 50,
         ]);
-        Invoices::create([
-            'sale_order_id' => $order->id,
-            'invoice_number' => 'INV-'.str_pad($order->id, 11, '0', STR_PAD_LEFT),
-            'issued_at' => now(),
-        ]);
+        if ($opts['invoice'] ?? true) {
+            Invoices::create([
+                'sale_order_id' => $order->id,
+                'invoice_number' => 'INV-'.str_pad($order->id, 11, '0', STR_PAD_LEFT),
+                'issued_at' => now(),
+            ]);
+        }
         if ($opts['payment'] ?? true) {
             Payment::create([
                 'sale_order_id' => $order->id,

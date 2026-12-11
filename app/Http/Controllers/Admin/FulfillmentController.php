@@ -20,7 +20,7 @@ class FulfillmentController extends Controller
         ])),
     )]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Updated shipment')]
+    #[OA\Response(response: 200, description: 'Updated shipment', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminFulfillmentShipment'))]
     #[OA\Response(response: 403, description: 'Requires update saleOrder in the selected store')]
     #[OA\Response(response: 422, description: 'Transition rejected or tracking details missing')]
     public function shipment(Request $request, int $id, UpdateOrderShipment $shipments)
@@ -47,7 +47,7 @@ class FulfillmentController extends Controller
     )]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
     #[OA\Parameter(name: 'returnId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Updated return')]
+    #[OA\Response(response: 200, description: 'Updated return', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminFulfillmentUpdateReturn'))]
     #[OA\Response(response: 403, description: 'Requires update saleOrder in the selected store')]
     #[OA\Response(response: 422, description: 'Transition rejected or refund information does not match')]
     public function updateReturn(Request $request, int $id, int $returnId, ManageOrderReturns $returns)

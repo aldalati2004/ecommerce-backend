@@ -24,7 +24,7 @@ class EmailVerificationController extends Controller
             new OA\Property(property: 'code', description: 'Paste the case-sensitive code from the email. The code contains uppercase and lowercase letters, digits, and an underscore.', type: 'string', maxLength: VerifyCustomerEmail::CODE_LENGTH, minLength: VerifyCustomerEmail::CODE_LENGTH, pattern: '^'.VerifyCustomerEmail::CODE_FORMAT.'$', example: 'qF8_W1aN5o3X'),
         ])),
     )]
-    #[OA\Response(response: 200, description: 'Email verified. Sign in to get a token.')]
+    #[OA\Response(response: 200, description: 'Email verified. Sign in to get a token.', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 422, description: 'Invalid or expired code')]
     #[OA\Response(response: 429, description: 'Too many requests')]
     public function verify(Request $request, VerifyCustomerEmail $verification)
@@ -53,7 +53,7 @@ class EmailVerificationController extends Controller
             new OA\Property(property: 'email', type: 'string', format: 'email', example: 'buyer@example.com'),
         ])),
     )]
-    #[OA\Response(response: 200, description: 'Request accepted. Pending accounts can receive a new code at most once per minute.')]
+    #[OA\Response(response: 200, description: 'Request accepted. Pending accounts can receive a new code at most once per minute.', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 503, description: 'Email delivery is not configured')]
     #[OA\Response(response: 429, description: 'Too many requests')]
     public function resend(Request $request, VerifyCustomerEmail $verification)

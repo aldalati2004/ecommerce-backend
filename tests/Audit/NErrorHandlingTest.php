@@ -2,7 +2,7 @@
 
 namespace Tests\Audit;
 
-use App\Models\User;
+use App\Domain\Customers\RegisterCustomer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Audit\Support\AuditFixtures;
 use Tests\TestCase;
@@ -21,32 +21,30 @@ class NErrorHandlingTest extends TestCase
 
     public function test_register_does_not_leak_exception_message_on_500(): void
     {
-        // RegisterController catches \Throwable and returns $e->getMessage() in
-        // the response — information disclosure. Triggering a real exception is
-        // hard without mocking; instead verify the code path exists by checking
-        // response shape on a forced DB failure is not feasible here.
-        // Documented as CONFIRMED-by-reading (app/Http/Controllers/Auth/RegisterController.php).
-        $this->assertTrue(true);
+        $internal = 'Internal test storage detail';
+        $this->mock(RegisterCustomer::class)
+            ->shouldReceive('register')->once()->andThrow(new \RuntimeException($internal));
+        $this->postJson('/api/reg', [
+            'f_name' => 'Audit', 'l_name' => 'Customer', 'email' => 'unavailable@example.test',
+            'phone' => '0944567890', 'password' => 'test-password', 'password_confirmation' => 'test-password',
+        ])->assertInternalServerError()->assertJsonStructure(['message'])->assertDontSee($internal);
     }
 
     public function test_admin_order_search_does_not_500(): void
     {
-        // Duplicate of B-2 proof at the error-handling level.
         $admin = $this->auditAdmin(['view saleOrder']);
         $this->auditOrder($this->auditUser());
         $this->asUser($admin);
-        $res = $this->getJson('/api/saleOrder?filter[search]=zzz');
-        $this->assertNotSame(500, $res->status(), 'N-1: admin order search 500s');
+        $this->getJson('/api/saleOrder?filter[search]=zzz')->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_my_orders_show_does_not_500(): void
     {
-        // Claim 1 proof at error-handling level.
         $user = $this->auditUser();
         $order = $this->auditOrder($user);
         $this->asUser($user);
-        $res = $this->getJson("/api/my-orders/{$order->id}");
-        $this->assertNotSame(500, $res->status(), 'N-2: my-orders/{id} 500s (missing show())');
+        $this->getJson("/api/my-orders/{$order->id}")->assertOk()
+            ->assertJsonStructure(['id', 'status', 'currency_code', 'sale_order_items', 'payment', 'invoice']);
     }
 
     public function test_unknown_route_returns_404_json(): void

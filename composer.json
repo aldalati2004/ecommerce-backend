@@ -6,8 +6,8 @@
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
-        "php": "^8.3",
-        "darkaonline/l5-swagger": "8.6",
+        "php": "^8.4.1",
+        "darkaonline/l5-swagger": "~8.6.0",
         "elegantly/laravel-forex": "^4.3",
         "giggsey/libphonenumber-for-php-lite": "^9.0",
         "laravel/framework": "^13.17",

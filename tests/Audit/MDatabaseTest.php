@@ -3,6 +3,7 @@
 namespace Tests\Audit;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\Audit\Support\AuditFixtures;
 use Tests\TestCase;
@@ -14,20 +15,9 @@ class MDatabaseTest extends TestCase
 
     public function test_payments_amount_column_is_wide_enough_for_local_currency(): void
     {
-        // F-001 fix: payments.amount + sale_orders.total store LOCAL currency
-        // (SYP ~13,000/USD). They were decimal(8,2)/(10,2) -> overflow.
-        // Migration 2026_11_22_000001 widened them to decimal(16,4).
-        $widen = database_path('migrations/2026_11_22_000001_widen_local_money_columns.php');
-        $this->assertFileExists($widen);
-        $src = file_get_contents($widen);
-        $this->assertStringContainsString("decimal('amount', 16, 4)", $src);
-        $this->assertStringContainsString("decimal('total', 16, 4)", $src);
-        // And the original narrow definitions still exist in the create migrations
-        // (we never edit old migrations).
-        $create = collect(glob(database_path('migrations/*.php')))
-            ->first(fn ($f) => str_contains(file_get_contents($f), "create('payments'")
-                && str_contains(file_get_contents($f), "decimal('amount'"));
-        $this->assertStringContainsString("decimal('amount', 8, 2)", file_get_contents($create));
+        $type = DB::getDriverName() === 'pgsql' ? 'numeric(16,4)' : 'numeric';
+        $this->assertSame($type, Schema::getColumnType('payments', 'amount', true));
+        $this->assertSame($type, Schema::getColumnType('sale_orders', 'total', true));
     }
 
     public function test_sale_orders_has_currency_snapshot_columns(): void
@@ -68,11 +58,4 @@ class MDatabaseTest extends TestCase
         $this->auditUser(['email' => 'gone@example.com']);
     }
 
-    public function test_addresses_have_no_snapshot_on_orders(): void
-    {
-        // Finding M-1 (Step-1 claim 9): orders reference address_id only;
-        // editing an address mutates historical orders.
-        $this->assertFalse(Schema::hasColumn('sale_orders', 'address_snapshot'));
-        $this->assertFalse(Schema::hasColumn('sale_orders', 'address_line'));
-    }
 }

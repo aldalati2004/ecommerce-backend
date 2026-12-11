@@ -16,7 +16,7 @@ class CommerceOverviewController extends Controller
     #[OA\Parameter(name: 'branch_slug', in: 'query', description: 'Branch within a selected store. Omit for all branches.', schema: new OA\Schema(type: 'string'))]
     #[OA\Parameter(name: 'period', in: 'query', schema: new OA\Schema(type: 'string', enum: ['today', '7d', '30d'], default: '7d'))]
     #[OA\Parameter(name: 'currency', in: 'query', schema: new OA\Schema(type: 'string', enum: ['USD', 'SYP'], default: 'USD'))]
-    #[OA\Response(response: 200, description: 'Authorized metrics, comparative windows, daily data and recent activity')]
+    #[OA\Response(response: 200, description: 'Authorized metrics, comparative windows, daily data and recent activity', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminCommerceOverviewInvoke'))]
     #[OA\Response(response: 403, description: 'Role or store is outside the user’s scope')]
     #[OA\Response(response: 404, description: 'Store or branch not found')]
     #[OA\Response(response: 422, description: 'Invalid period, currency or scope')]

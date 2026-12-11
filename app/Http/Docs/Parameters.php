@@ -22,6 +22,22 @@ use OpenApi\Attributes as OA;
     example: 'EUR'
 )]
 #[OA\Parameter(
+    parameter: 'store',
+    name: 'X-Store',
+    in: 'header',
+    description: 'Store slug. Defaults to the account store or the platform default.',
+    schema: new OA\Schema(type: 'string'),
+    example: 'default'
+)]
+#[OA\Parameter(
+    parameter: 'branch',
+    name: 'X-Branch',
+    in: 'header',
+    description: 'Branch slug in the selected store. Defaults to the account branch or the main branch.',
+    schema: new OA\Schema(type: 'string'),
+    example: 'main'
+)]
+#[OA\Parameter(
     name: 'authorization',
     in: 'header',
     required: false,

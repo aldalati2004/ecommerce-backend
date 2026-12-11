@@ -13,10 +13,8 @@ class OSecurityTest extends TestCase
 {
     use AuditFixtures, RefreshDatabase;
 
-    public function test_paymeth_lists_inactive_methods(): void
+    public function test_paymeth_lists_only_eligible_active_methods(): void
     {
-        // Finding O-1 (Step-1 claim 5b): PaymentMethosController::index returns
-        // PaymentMethod::all() — inactive methods are exposed to customers.
         PaymentMethod::create(['name' => 'visible', 'is_active' => true]);
         PaymentMethod::create(['name' => 'hidden-method', 'is_active' => false]);
         $user = $this->auditUser();
@@ -24,6 +22,7 @@ class OSecurityTest extends TestCase
         $res = $this->getJson('/api/paymeth');
         $res->assertOk();
         $names = collect($res->json('data') ?? $res->json())->pluck('name');
+        $this->assertTrue($names->contains('visible'));
         $this->assertFalse($names->contains('hidden-method'),
             'O-1: inactive payment method exposed to users');
     }

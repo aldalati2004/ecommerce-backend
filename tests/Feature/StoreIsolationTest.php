@@ -316,7 +316,8 @@ class StoreIsolationTest extends TestCase
         $shamUrl = '/api/payments/'.$sham['sham_cash']['payment_id'].'/confirm';
         $this->assertDatabaseMissing('invoices', ['sale_order_id' => $cashOrder]);
         $this->assertDatabaseMissing('invoices', ['sale_order_id' => $shamOrder]);
-        $this->assertSame('22.98', (string) $cashPayment->amount);
+        $expectedAmount = \Illuminate\Support\Facades\DB::getDriverName() === 'pgsql' ? '22.9800' : '22.98';
+        $this->assertSame($expectedAmount, (string) $cashPayment->amount);
 
         Sanctum::actingAs($cashier->fresh());
         $cashierNotice = $this->getJson('/api/notifications', ['X-Locale' => 'ar'])->assertOk()->assertJsonCount(2, 'data')

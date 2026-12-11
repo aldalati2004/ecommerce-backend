@@ -30,6 +30,7 @@ class CartController extends Controller
         description: 'Cart with items, per-line money objects, summary and warnings',
         content: new OA\MediaType(
             mediaType: 'application/json',
+            schema: new OA\Schema(ref: '#/components/schemas/ReviewedUserCartIndex'),
             example: [
                 'data' => [
                     'id' => 1,
@@ -113,8 +114,8 @@ class CartController extends Controller
             )
         )
     )]
-    #[OA\Response(response: 201, description: 'Cart item created')]
-    #[OA\Response(response: 200, description: 'Existing item quantity increased')]
+    #[OA\Response(response: 201, description: 'Cart item created', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserCartStore201'))]
+    #[OA\Response(response: 200, description: 'Existing item quantity increased', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserCartStore200'))]
     #[OA\Response(response: 422, description: 'Validation or stock error')]
     public function store(StoreCartRequest $request)
     {
@@ -210,7 +211,7 @@ class CartController extends Controller
             )
         )
     )]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserCartUpdate'))]
     #[OA\Response(response: 404, description: 'Not found')]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function update(UpdateCartRequest $request, int $id)
@@ -289,7 +290,7 @@ class CartController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'variant_id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Deleted')]
+    #[OA\Response(response: 200, description: 'Deleted', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function destroy(int $variant_id)
     {
@@ -314,7 +315,7 @@ class CartController extends Controller
         tags: ['User - Cart'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Response(response: 200, description: 'Deleted')]
+    #[OA\Response(response: 200, description: 'Deleted', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function clear()
     {

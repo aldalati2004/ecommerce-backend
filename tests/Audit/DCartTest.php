@@ -52,9 +52,8 @@ class DCartTest extends TestCase
         [$variant] = $this->auditVariant(stock: 10, active: false);
         $this->auditSeedCurrency();
         $this->asUser($user);
-        $res = $this->postJson('/api/Cartuser', ['product_variant_id' => $variant->id, 'quantity' => 1]);
-        // Finding D-1: if this returns 201, inactive products are purchasable.
-        $this->assertNotEquals(201, $res->status(), 'D-1: inactive product was added to cart');
+        $this->postJson('/api/Cartuser', ['product_variant_id' => $variant->id, 'quantity' => 1])->assertUnprocessable();
+        $this->assertDatabaseEmpty('cart_items');
     }
 
     public function test_cart_index_returns_redesigned_shape_with_zero_money_when_empty(): void
@@ -90,8 +89,7 @@ class DCartTest extends TestCase
         $item = CartItems::first();
         $this->auditSeedCurrency();
         $this->asUser($user);
-        $this->putJson("/api/Cartuser/{$item->id}", ['quantity' => 0]);
-        // Document actual: either item removed or quantity 0 kept.
-        $this->assertTrue(true);
+        $this->putJson("/api/Cartuser/{$item->id}", ['quantity' => 0])->assertOk();
+        $this->assertDatabaseMissing('cart_items', ['id' => $item->id]);
     }
 }

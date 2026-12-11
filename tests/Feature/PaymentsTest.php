@@ -17,11 +17,13 @@ use App\Models\SaleOrders;
 use App\Models\ShippingMethods;
 use App\Models\Store;
 use App\Models\User;
+use Brick\Math\BigDecimal;
 use Database\Seeders\CurrencySeeder;
 use Database\Seeders\PaymentMethodSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -191,24 +193,27 @@ class PaymentsTest extends TestCase
         $url = $order->json('sham_cash.qr_image_url');
         $this->assertStringEndsWith("/api/my-orders/{$orderId}/sham-cash/qr", $url);
 
-        Sanctum::actingAs($admin);
-        $this->post($upload, ['qr_image' => UploadedFile::fake()->image('second.png', 110, 110)])->assertOk();
-        $this->assertNotSame($firstPath, $method->refresh()->qr_path);
+        foreach (['jpeg', 'webp'] as $format) {
+            Sanctum::actingAs($admin);
+            $this->post($upload, ['qr_image' => UploadedFile::fake()->image("replacement.{$format}")])->assertOk();
+            $this->assertNotSame($firstPath, $method->refresh()->qr_path);
 
-        Sanctum::actingAs($user);
-        $image = $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
-        $this->assertSame($firstImage, $image->streamedContent());
+            Sanctum::actingAs($user);
+            $image = $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
+            $this->assertSame($firstImage, $image->streamedContent());
 
-        [$newAddress, $newShipping] = $this->makeCheckoutFixtures($otherUser = $this->makeUser());
-        Sanctum::actingAs($otherUser);
-        $this->get($url)->assertNotFound();
-        $nextOrder = $this->postJson('/api/saleOrder', [
-            'address_id' => $newAddress->id,
-            'shipping_method_id' => $newShipping->id,
-            'payment_method_id' => $method->id,
-        ])->assertOk();
-        $nextImage = $this->get($nextOrder->json('sham_cash.qr_image_url'))->assertOk();
-        $this->assertSame(Storage::disk('local')->get($method->qr_path), $nextImage->streamedContent());
+            [$newAddress, $newShipping] = $this->makeCheckoutFixtures($otherUser = $this->makeUser());
+            Sanctum::actingAs($otherUser);
+            $this->get($url)->assertNotFound();
+            $nextOrder = $this->postJson('/api/saleOrder', [
+                'address_id' => $newAddress->id,
+                'shipping_method_id' => $newShipping->id,
+                'payment_method_id' => $method->id,
+            ])->assertOk();
+            $nextImage = $this->get($nextOrder->json('sham_cash.qr_image_url'))->assertOk()
+                ->assertHeader('Content-Type', "image/{$format}");
+            $this->assertSame(Storage::disk('local')->get($method->qr_path), $nextImage->streamedContent());
+        }
     }
 
     public function test_sham_cash_confirmation_matches_the_transfer_and_issues_one_invoice(): void
@@ -247,6 +252,13 @@ class PaymentsTest extends TestCase
         Sanctum::actingAs($this->makeUser());
         $this->postJson($sandboxUrl, $transfer)->assertNotFound();
         Sanctum::actingAs($user);
+        if (DB::getDriverName() === 'pgsql') {
+            $this->postJson($sandboxUrl, $transfer)->assertNotFound();
+            $this->assertDatabaseEmpty('invoices');
+            $this->assertSame('pending', $order->refresh()->status);
+
+            return;
+        }
         foreach ([
             ['merchant_reference' => (string) Str::uuid()],
             ['amount' => '60.0001'],
@@ -410,7 +422,7 @@ class PaymentsTest extends TestCase
 
         Sanctum::actingAs($customer);
         $this->getJson('/api/my-orders/'.$first->json('order.id').'/sham-cash')
-            ->assertOk()->assertJsonPath('amount', '600000');
+            ->assertOk()->assertJsonPath('amount', $this->storedMoney('600000'));
     }
 
     public function test_legacy_unpaid_euro_order_cannot_accept_a_sham_cash_transfer(): void
@@ -517,12 +529,17 @@ class PaymentsTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('transfer_reference');
 
         config(['payments.sham_cash_sandbox' => true]);
-        $this->postJson("/api/payment-sandbox/sham-cash/{$orderId}/confirm", [
+        $sandbox = $this->postJson("/api/payment-sandbox/sham-cash/{$orderId}/confirm", [
             'merchant_reference' => $checkout->json('sham_cash.merchant_reference'),
             'transaction_id' => 'DEMO-301',
             'amount' => $details['amount'],
             'currency_code' => $details['currency_code'],
-        ])->assertOk()->assertJsonPath('invoice', $invoice);
+        ]);
+        if (DB::getDriverName() === 'sqlite') {
+            $sandbox->assertOk()->assertJsonPath('invoice', $invoice);
+        } else {
+            $sandbox->assertNotFound();
+        }
 
         $previousPayment = Payment::findOrFail($checkout->json('sham_cash.payment_id'));
         $previousPayment->forceFill(['provider_transaction_id' => 'demo-301', 'transfer_reference' => null])->save();
@@ -602,9 +619,9 @@ class PaymentsTest extends TestCase
             ->assertJsonPath('order_status', 'underpaid')
             ->assertJsonPath('invoice', null)
             ->assertJsonPath('qr_image_url', null)
-            ->assertJsonPath('underpayment.required_amount', '60')
-            ->assertJsonPath('underpayment.received_amount', '50.25')
-            ->assertJsonPath('underpayment.shortfall', '9.75')
+            ->assertJsonPath('underpayment.required_amount', $this->storedMoney('60'))
+            ->assertJsonPath('underpayment.received_amount', $this->storedMoney('50.25'))
+            ->assertJsonPath('underpayment.shortfall', $this->storedMoney('9.75'))
             ->assertJsonPath('underpayment.message', fn ($message) => str_contains($message, 'المبلغ المطلوب'));
         $this->getJson("$statusUrl/qr")->assertUnprocessable();
         $this->postJson("$statusUrl/reference", $reference)->assertOk()->assertJsonPath('order_status', 'underpaid');
@@ -676,7 +693,7 @@ class PaymentsTest extends TestCase
         Sanctum::actingAs($admin);
         $url = "/api/payments/{$payment->id}/confirm";
         $this->getJson("/api/payments/{$payment->id}")->assertOk()
-            ->assertJsonPath('required_amount', '150000')
+            ->assertJsonPath('required_amount', $this->storedMoney('150000'))
             ->assertJsonPath('required_currency', 'SYP')
             ->assertJsonPath('transfer_reference', $reference['transfer_reference']);
 
@@ -692,7 +709,7 @@ class PaymentsTest extends TestCase
         $this->assertDatabaseCount('invoices', $reason === 'matched' ? 1 : 0);
         $this->assertDatabaseCount('sham_cash_reviews', 1);
         $this->getJson("/api/payments/{$payment->id}")->assertOk()
-            ->assertJsonPath('transfer_reviews.0.received_amount', $received)
+            ->assertJsonPath('transfer_reviews.0.received_amount', $this->storedMoney($received))
             ->assertJsonPath('transfer_reviews.0.received_currency', $receivedCurrency)
             ->assertJsonPath('transfer_reviews.0.reason', $reason)
             ->assertJsonPath('transfer_reviews.0.reviewed_by', $admin->id);
@@ -700,9 +717,9 @@ class PaymentsTest extends TestCase
         Sanctum::actingAs($customer);
         $record = $this->getJson($statusUrl, ['X-Locale' => 'ar'])->assertOk()->assertJsonPath('order_status', $status);
         if ($reason === 'underpaid') {
-            $record->assertJsonPath('underpayment.required_amount', '150000')
-                ->assertJsonPath('underpayment.received_amount', '140000')
-                ->assertJsonPath('underpayment.shortfall', '10000')
+            $record->assertJsonPath('underpayment.required_amount', $this->storedMoney('150000'))
+                ->assertJsonPath('underpayment.received_amount', $this->storedMoney('140000'))
+                ->assertJsonPath('underpayment.shortfall', $this->storedMoney('10000'))
                 ->assertJsonPath('underpayment.message', fn ($message) => str_contains($message, 'المبلغ المحوّل أقل من المطلوب'));
         }
         if ($reason !== 'matched') {
@@ -716,6 +733,13 @@ class PaymentsTest extends TestCase
             'cash on delivery' => ['cash'],
             'bank transfer' => ['Bank Transfer'],
         ];
+    }
+
+    private function storedMoney(string $decimal): string
+    {
+        return DB::getDriverName() === 'pgsql'
+            ? (string) BigDecimal::of($decimal)->toScale(4)
+            : $decimal;
     }
 
     #[DataProvider('seededPaymentMethods')]

@@ -25,7 +25,7 @@ class InvoiceController extends Controller
     #[OA\Parameter(name: 'filter[invoice_number]', in: 'query', required: false, schema: new OA\Schema(type: 'string'), example: 'INV-00000000001')]
     #[OA\Parameter(name: 'filter[search]', in: 'query', required: false, schema: new OA\Schema(type: 'string'), example: 'INV')]
     #[OA\Parameter(name: 'sort', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['invoice_number', 'issued_at', '-invoice_number', '-issued_at']), example: '-invoice_number')]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminInvoiceIndex'))]
     #[OA\Response(response: 403, description: 'Forbidden')]
     public function index()
     {
@@ -62,7 +62,7 @@ class InvoiceController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminInvoiceShow'))]
     #[OA\Response(response: 403, description: 'Forbidden')]
     #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $id)

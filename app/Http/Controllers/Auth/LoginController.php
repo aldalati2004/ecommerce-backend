@@ -25,7 +25,7 @@ class LoginController extends Controller
                 required: ['password'],
                 oneOf: [new OA\Schema(required: ['email']), new OA\Schema(required: ['phone'])],
                 properties: [
-                    new OA\Property(property: 'email', type: 'string', format: 'email', example: 'admin@gmail.com'),
+                    new OA\Property(property: 'email', type: 'string', format: 'email', example: 'buyer@example.test'),
                     new OA\Property(property: 'phone', description: 'Customer phone in Syrian local format or international format with country code.', type: 'string', example: '+963944567890'),
                     new OA\Property(property: 'password', type: 'string', example: 'password'),
                     new OA\Property(property: 'audience', description: 'Use workspace to let the server choose the authenticated dashboard.', type: 'string', enum: ['customer', 'store_manager', 'super_admin', 'workspace']),
@@ -37,10 +37,21 @@ class LoginController extends Controller
             ],
         )
     )]
-    #[OA\Response(response: 200, description: 'The token and, for workspace login, the server-selected workspace.', content: new OA\JsonContent(properties: [
-        new OA\Property(property: 'Token', type: 'string'),
-        new OA\Property(property: 'workspace', type: 'string', enum: ['shop', 'owner', 'manager', 'branch-manager', 'accountant', 'cashier']),
-    ]))]
+    #[OA\Response(response: 200, description: 'The token and, for workspace login, the server-selected workspace and identity.', content: new OA\JsonContent(
+        required: ['message', 'Token'],
+        properties: [
+            new OA\Property(property: 'message', type: 'string'),
+            new OA\Property(property: 'Token', type: 'string'),
+            new OA\Property(property: 'workspace', type: 'string', enum: ['shop', 'owner', 'manager', 'branch-manager', 'accountant', 'cashier']),
+            new OA\Property(property: 'user', type: 'object', properties: [
+                new OA\Property(property: 'id', type: 'integer'),
+                new OA\Property(property: 'f_name', type: 'string'),
+                new OA\Property(property: 'l_name', type: 'string'),
+                new OA\Property(property: 'email', type: 'string', format: 'email'),
+            ]),
+            new OA\Property(property: 'roles', type: 'array', items: new OA\Items(type: 'string')),
+        ],
+    ))]
     #[OA\Response(response: 401, description: 'Invalid credentials')]
     #[OA\Response(response: 403, description: 'Confirm the email code before signing in. Phone sign-in returns verification_email after valid credentials.')]
     #[OA\Response(response: 422, description: 'Validation error')]

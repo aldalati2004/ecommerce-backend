@@ -22,7 +22,7 @@ class AddressController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(ref: '#/components/parameters/page')]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminAddressIndex'))]
     public function index()
     {
         $address = QueryBuilder::for(Address::class)
@@ -74,7 +74,7 @@ class AddressController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminAddressShow'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $id)
     {
@@ -106,7 +106,7 @@ class AddressController extends Controller
             )
         )
     )]
-    #[OA\Response(response: 201, description: 'Success')]
+    #[OA\Response(response: 201, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function store(StoreAddressRequest $request, int $id)
     {
@@ -132,7 +132,7 @@ class AddressController extends Controller
             schema: new OA\Schema(type: 'object')
         )
     )]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminAddressUpdate'))]
     #[OA\Response(response: 404, description: 'Not found')]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function update(UpdateAddressRequest $request, int $id)
@@ -153,7 +153,7 @@ class AddressController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Deleted')]
+    #[OA\Response(response: 200, description: 'Deleted', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function delete(int $id)
     {

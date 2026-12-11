@@ -28,14 +28,15 @@ class FCheckoutTest extends TestCase
         ], $extra);
     }
 
-    public function test_checkout_success_creates_order_payment_invoice_and_clears_cart(): void
+    public function test_checkout_creates_order_and_pending_payment_then_clears_cart(): void
     {
         $payload = $this->checkoutOk();
         $res = $this->postJson('/api/saleOrder', $payload);
         $res->assertOk();
         $this->assertEquals(1, \App\Models\SaleOrders::count());
         $this->assertEquals(1, \App\Models\Payment::count());
-        $this->assertEquals(1, \App\Models\Invoices::count());
+        $this->assertDatabaseHas('payments', ['status' => 'pending']);
+        $this->assertDatabaseEmpty('invoices');
         $this->assertEquals(0, \App\Models\CartItems::count());
     }
 

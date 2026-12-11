@@ -18,7 +18,9 @@ class UserController extends Controller
         tags: ['User - Profile'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserUserShow'))]
+    #[OA\Response(response: 401, description: 'Authentication required')]
+    #[OA\Response(response: 403, description: 'Email confirmation required or account is outside the permitted scope')]
     public function show(Request $request)
     {
 
@@ -38,11 +40,19 @@ class UserController extends Controller
     #[OA\RequestBody(
         content: new OA\MediaType(
             mediaType: 'application/json',
-            schema: new OA\Schema(type: 'object')
+            schema: new OA\Schema(type: 'object', properties: [
+                new OA\Property(property: 'f_name', type: 'string', maxLength: 50),
+                new OA\Property(property: 'l_name', type: 'string', maxLength: 50),
+                new OA\Property(property: 'email', type: 'string', format: 'email', maxLength: 255),
+                new OA\Property(property: 'phone', type: 'string', minLength: 10),
+                new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
+                new OA\Property(property: 'password_confirmation', description: 'Required to match password when it is supplied.', type: 'string', format: 'password'),
+            ])
         )
     )]
-    #[OA\Response(response: 200, description: 'Success')]
-    #[OA\Response(response: 404, description: 'Not found')]
+    #[OA\Response(response: 200, description: 'Updated. Changing the email may require email confirmation again.', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserUserUpdate'))]
+    #[OA\Response(response: 401, description: 'Authentication required')]
+    #[OA\Response(response: 403, description: 'Email confirmation required or account is outside the permitted scope')]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function update(UpdateUserRequest $request, VerifyCustomerEmail $verification)
     {
@@ -72,8 +82,9 @@ class UserController extends Controller
         tags: ['User - Profile'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Response(response: 200, description: 'Deleted')]
-    #[OA\Response(response: 404, description: 'Not found')]
+    #[OA\Response(response: 200, description: 'Deleted', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
+    #[OA\Response(response: 401, description: 'Authentication required')]
+    #[OA\Response(response: 403, description: 'Account is outside the permitted scope or has administrative responsibilities')]
     public function destroy(Request $request)
     {
         $user = $request->user();

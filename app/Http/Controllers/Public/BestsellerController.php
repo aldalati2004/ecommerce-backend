@@ -18,7 +18,7 @@ class BestsellerController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'limit', in: 'query', required: false, schema: new OA\Schema(type: 'integer', example: 10))]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedPublicBestsellerBestseller'))]
     public function bestseller(Request $request)
     {
         $limit = min(max($request->integer('limit', 10), 1), 100);

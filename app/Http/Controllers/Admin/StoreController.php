@@ -22,14 +22,14 @@ use Spatie\Permission\Models\Role;
 class StoreController extends Controller
 {
     #[OA\Get(path: '/api/stores', summary: 'List storefronts', operationId: 'listStorefronts', tags: ['Stores'])]
-    #[OA\Response(response: 200, description: 'Store names and slugs')]
+    #[OA\Response(response: 200, description: 'Store names and slugs', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStorePublicIndex'))]
     public function publicIndex()
     {
         return Store::orderBy('name')->get(['id', 'name', 'slug']);
     }
 
     #[OA\Get(path: '/api/admin/stores', summary: 'List accessible stores', operationId: 'listAdminStores', security: [['Bearer' => []]], tags: ['Stores'])]
-    #[OA\Response(response: 200, description: 'All stores for the owner, or the assigned store for its manager')]
+    #[OA\Response(response: 200, description: 'All stores for the owner, or the assigned store for its manager', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreIndex'))]
     public function index(Request $request)
     {
         $user = $request->user();
@@ -49,7 +49,7 @@ class StoreController extends Controller
             new OA\Property(property: 'slug', type: 'string', example: 'damascus'),
         ])),
     )]
-    #[OA\Response(response: 201, description: 'Store created. Assign its manager next.')]
+    #[OA\Response(response: 201, description: 'Store created. Assign its manager next.', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreStore'))]
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -88,7 +88,7 @@ class StoreController extends Controller
         ])),
     )]
     #[OA\Parameter(name: 'store', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Updated store settings')]
+    #[OA\Response(response: 200, description: 'Updated store settings', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreUpdate'))]
     #[OA\Response(response: 403, description: 'Requires the platform owner or this store manager')]
     public function update(Request $request, Store $store)
     {
@@ -100,7 +100,7 @@ class StoreController extends Controller
 
     #[OA\Get(path: '/api/stores/{store}/branches', summary: 'List branches for a storefront', operationId: 'listStoreBranches', tags: ['Stores'])]
     #[OA\Parameter(name: 'store', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Branch IDs, names and slugs. Use the slug in X-Branch.')]
+    #[OA\Response(response: 200, description: 'Branch IDs, names and slugs. Use the slug in X-Branch.', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreBranches'))]
     public function branches(Store $store)
     {
         return $store->branches()->orderBy('id')->get(['id', 'name', 'slug']);
@@ -113,7 +113,7 @@ class StoreController extends Controller
         ])),
     )]
     #[OA\Parameter(name: 'store', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 201, description: 'Branch created')]
+    #[OA\Response(response: 201, description: 'Branch created', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreCreateBranch'))]
     #[OA\Response(response: 403, description: 'Requires the platform owner or this store manager')]
     public function createBranch(Request $request, Store $store)
     {
@@ -133,7 +133,7 @@ class StoreController extends Controller
     )]
     #[OA\Parameter(name: 'store', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
     #[OA\Parameter(name: 'branch', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Updated branch settings')]
+    #[OA\Response(response: 200, description: 'Updated branch settings', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreUpdateBranch'))]
     #[OA\Response(response: 403, description: 'Requires the platform owner or this store manager')]
     public function updateBranch(Request $request, Store $store, int $branch)
     {
@@ -151,7 +151,7 @@ class StoreController extends Controller
         ])),
     )]
     #[OA\Parameter(name: 'store', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'The store manager is assigned')]
+    #[OA\Response(response: 200, description: 'The store manager is assigned', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreManager'))]
     public function manager(Request $request, Store $store)
     {
         $data = $request->validate([
@@ -177,7 +177,7 @@ class StoreController extends Controller
         ])),
     )]
     #[OA\Parameter(name: 'store', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 201, description: 'Account created and assigned to this store')]
+    #[OA\Response(response: 201, description: 'Account created and assigned to this store', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreCreateManager'))]
     #[OA\Response(response: 403, description: 'Requires the super administrator')]
     #[OA\Response(response: 422, description: 'Invalid account details or a manager is already assigned')]
     public function createManager(Request $request, Store $store)
@@ -214,7 +214,7 @@ class StoreController extends Controller
 
     #[OA\Get(path: '/api/admin/stores/{store}/staff', summary: 'List branch managers, accountants, and cashiers', operationId: 'listStoreStaff', security: [['Bearer' => []]], tags: ['Stores'])]
     #[OA\Parameter(name: 'store', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Staff in this store and their assigned permissions')]
+    #[OA\Response(response: 200, description: 'Staff in this store and their assigned permissions', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreStaff'))]
     public function staff(Request $request, Store $store)
     {
         $this->authorizeStoreManager($request, $store);
@@ -239,7 +239,7 @@ class StoreController extends Controller
         ])),
     )]
     #[OA\Parameter(name: 'store', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 201, description: 'The account is assigned to the branch')]
+    #[OA\Response(response: 201, description: 'The account is assigned to the branch', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreCreateStaff'))]
     #[OA\Response(response: 403, description: 'Requires the owner or manager of this store')]
     #[OA\Response(response: 422, description: 'Invalid assignment or the branch role is already filled')]
     public function createStaff(Request $request, Store $store)
@@ -273,7 +273,7 @@ class StoreController extends Controller
     )]
     #[OA\Parameter(name: 'store', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
     #[OA\Parameter(name: 'user', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Staff account with permissions')]
+    #[OA\Response(response: 200, description: 'Staff account with permissions', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStoreAssignStaff'))]
     public function assignStaff(Request $request, Store $store, int $user)
     {
         $this->authorizeStoreManager($request, $store);

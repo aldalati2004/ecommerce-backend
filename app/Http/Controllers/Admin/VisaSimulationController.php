@@ -21,7 +21,7 @@ class VisaSimulationController extends Controller
         )),
         tags: ['Payment Sandbox'],
     )]
-    #[OA\Response(response: 200, description: 'Simulated payment outcome')]
+    #[OA\Response(response: 200, description: 'Simulated payment outcome', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminVisaSimulationSimulate'))]
     #[OA\Response(response: 403, description: 'Missing permission')]
     #[OA\Response(response: 404, description: 'Sandbox is disabled in this environment')]
     #[OA\Response(response: 422, description: 'Invalid scenario or extra input')]

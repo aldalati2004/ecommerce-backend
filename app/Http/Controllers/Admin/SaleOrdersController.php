@@ -23,7 +23,7 @@ class SaleOrdersController extends Controller
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(ref: '#/components/parameters/page')]
     #[OA\Parameter(name: 'filter[fulfillment]', in: 'query', schema: new OA\Schema(type: 'string', enum: ['paid_to_prepare']))]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminSaleOrdersIndex'))]
     public function index()
     {
         $saleOrder = QueryBuilder::for(SaleOrders::query()->with([
@@ -79,7 +79,7 @@ class SaleOrdersController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminSaleOrdersShow'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $id)
     {
@@ -100,7 +100,7 @@ class SaleOrdersController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'order_id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Order cancelled')]
+    #[OA\Response(response: 200, description: 'Order cancelled', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminSaleOrdersCancelOrder'))]
     #[OA\Response(response: 403, description: 'Forbidden')]
     #[OA\Response(response: 404, description: 'Not found')]
     #[OA\Response(response: 422, description: 'The order has been paid, shipped, cancelled or has a submitted transfer')]
