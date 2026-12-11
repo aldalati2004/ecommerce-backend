@@ -20,7 +20,7 @@ class CurrencyController extends Controller
         tags: ['Admin - Currency'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Response(response: 200, description: 'Return paginated currencies')]
+    #[OA\Response(response: 200, description: 'Return paginated currencies', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminCurrencyIndex'))]
     public function index()
     {
         $currencies = Currency::orderByDesc('is_base')->orderBy('code')->paginate(25);
@@ -53,7 +53,7 @@ class CurrencyController extends Controller
             )
         )
     )]
-    #[OA\Response(response: 201, description: 'Currency created successfully')]
+    #[OA\Response(response: 201, description: 'Currency created successfully', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminCurrencyStore'))]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function store(StoreCurrencyRequest $request)
     {
@@ -78,7 +78,7 @@ class CurrencyController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Return currency')]
+    #[OA\Response(response: 200, description: 'Return currency', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminCurrencyShow'))]
     #[OA\Response(response: 404, description: 'Currency not found')]
     public function show(int $id)
     {
@@ -112,7 +112,7 @@ class CurrencyController extends Controller
             example: ['rate' => 13000],
         )
     )]
-    #[OA\Response(response: 200, description: 'Currency updated successfully')]
+    #[OA\Response(response: 200, description: 'Currency updated successfully', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminCurrencyUpdate'))]
     #[OA\Response(response: 404, description: 'Currency not found')]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function update(UpdateCurrencyRequest $request, int $id)
@@ -141,7 +141,7 @@ class CurrencyController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Currency deleted successfully')]
+    #[OA\Response(response: 200, description: 'Currency deleted successfully', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 404, description: 'Currency not found')]
     #[OA\Response(response: 422, description: 'Base currency cannot be deleted')]
     public function destroy(int $id)
@@ -168,7 +168,7 @@ class CurrencyController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Return paginated rate history')]
+    #[OA\Response(response: 200, description: 'Return paginated rate history', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminCurrencyHistory'))]
     public function history(int $id)
     {
         $currency = Currency::findOrFail($id);

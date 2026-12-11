@@ -22,7 +22,7 @@ class LogoutController extends Controller
             schema: new OA\Schema(type: 'object')
         )
     )]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function logout(Request $request)
     {

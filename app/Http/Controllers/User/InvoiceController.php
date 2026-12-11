@@ -17,7 +17,7 @@ class InvoiceController extends Controller
         tags: ['User - Invoices'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserInvoiceIndex'))]
     public function index()
     {
         $invoices = Invoices::visibleToCustomer()
@@ -36,7 +36,7 @@ class InvoiceController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserInvoiceShow'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $id)
     {

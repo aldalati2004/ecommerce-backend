@@ -18,7 +18,7 @@ class VariantSpecificationsController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(ref: '#/components/parameters/page')]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedPublicVariantSpecificationsIndex'))]
     public function index()
     {
         $variantSpecifications = QueryBuilder::for(
@@ -62,7 +62,7 @@ class VariantSpecificationsController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedPublicVariantSpecificationsShow'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $id)
     {

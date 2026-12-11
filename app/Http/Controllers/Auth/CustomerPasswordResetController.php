@@ -18,7 +18,7 @@ final class CustomerPasswordResetController extends Controller
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(required: ['email'], properties: [
             new OA\Property(property: 'email', type: 'string', format: 'email'),
         ])))]
-    #[OA\Response(response: 202, description: 'Generic response for any valid email address')]
+    #[OA\Response(response: 202, description: 'Generic response for any valid email address', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 503, description: 'Email delivery unavailable')]
     public function send(Request $request, VerifyCustomerEmail $mail, ResetCustomerPassword $reset): JsonResponse
     {
@@ -39,7 +39,7 @@ final class CustomerPasswordResetController extends Controller
             new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
             new OA\Property(property: 'password_confirmation', type: 'string', format: 'password'),
         ])))]
-    #[OA\Response(response: 200, description: 'Password changed and existing API tokens revoked')]
+    #[OA\Response(response: 200, description: 'Password changed and existing API tokens revoked', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 422, description: 'Invalid input or invalid, expended, or expired code')]
     public function update(Request $request, ResetCustomerPassword $reset): JsonResponse
     {

@@ -18,7 +18,7 @@ class UserController extends Controller
         tags: ['User - Profile'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserUserShow'))]
     #[OA\Response(response: 401, description: 'Authentication required')]
     #[OA\Response(response: 403, description: 'Email confirmation required or account is outside the permitted scope')]
     public function show(Request $request)
@@ -50,7 +50,7 @@ class UserController extends Controller
             ])
         )
     )]
-    #[OA\Response(response: 200, description: 'Updated. Changing the email may require email confirmation again.')]
+    #[OA\Response(response: 200, description: 'Updated. Changing the email may require email confirmation again.', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserUserUpdate'))]
     #[OA\Response(response: 401, description: 'Authentication required')]
     #[OA\Response(response: 403, description: 'Email confirmation required or account is outside the permitted scope')]
     #[OA\Response(response: 422, description: 'Validation error')]
@@ -82,7 +82,7 @@ class UserController extends Controller
         tags: ['User - Profile'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Response(response: 200, description: 'Deleted')]
+    #[OA\Response(response: 200, description: 'Deleted', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 401, description: 'Authentication required')]
     #[OA\Response(response: 403, description: 'Account is outside the permitted scope or has administrative responsibilities')]
     public function destroy(Request $request)

@@ -14,7 +14,7 @@ class OrderNotificationsController extends Controller
     #[OA\Get(path: '/api/notifications', summary: 'List notifications and unread count for the selected branch', operationId: 'listOrderNotifications', security: [['Bearer' => []]], tags: ['Notifications'])]
     #[OA\Parameter(ref: '#/components/parameters/page')]
     #[OA\Parameter(name: 'scope', in: 'query', description: 'The platform value is restricted to the owner and lists their own staff notifications across stores.', schema: new OA\Schema(type: 'string', enum: ['platform']))]
-    #[OA\Response(response: 200, description: 'Paginated notifications belonging to the signed-in account')]
+    #[OA\Response(response: 200, description: 'Paginated notifications belonging to the signed-in account', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedStorefrontOrderNotificationsIndex'))]
     public function index(Request $request)
     {
         $notifications = $this->inbox($request);

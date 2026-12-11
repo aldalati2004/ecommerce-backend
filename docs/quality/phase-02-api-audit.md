@@ -22,7 +22,7 @@ Automatic HEAD on a GET route shares the same operation. The supported API count
 - `GET /api/CartAdmin/{id}` now connects the existing detail action with a numeric ID constraint. It uses the same `auth:sanctum`, confirmed-email, store admin and `view carts` permission checks as the list. The scoped cart model filters by store and branch. An authorized query that cannot see the cart returns 404, and an explicit header outside an account's scope returns 403. The response uses the administrative cart resource and its limited customer fields. Regression tests cover the authorized manager, both scope boundaries, a customer, and branch staff.
 - `GET /api/productsImagePublic/{productId}` and `GET /api/publicproductVariants/{productId}` now use the existing runtime parameter in OpenAPI. Both keep their prior operation IDs. The descriptions reflect the actual empty image list and first-variant behavior.
 - Phone verification and profile documentation now include verified validation and access conditions. The cart spec covers required scope and pagination inputs. Existing controller behavior and routes for login, registration, checkout, orders, payments, shipping, returns, invoices, and inventory were retained.
-- Route coverage is complete at the operation level. There are 142 operations with status-only success documentation. The compatibility baseline preserves declared schemas and existing test-verified responses. The inventory identifies the payloads that still need source-verified schemas.
+- Route coverage was complete at the operation level. The initial audit found 142 operations with status-only success documentation. The [pre-merge review](phase-02-premerge.md) documents their verified responses and adds a schema for the previously example-only cart list.
 
 [Controller and operation inventory](controller-inventory.md) · [Compatibility baseline and update process](../api/contracts/README.md)
 
@@ -41,7 +41,7 @@ No-op assertions were replaced with meaningful checks for cart deletion at zero 
 | AUTH-01 | High | `routes/auth.php` registers login without an application throttle. The tracking test checks resolved middleware. | Enforce a defined login attempt limit. | Phase 03, Authentication | Production release blocker pending application or independently verified upstream controls. |
 | ORDERS-01 | High for order integrity | `User/SaleOrdersController::show` loads the live address. The tracking test edits a fixture address and observes the order address change. | Historical order detail keeps the address captured at checkout. | Checkout and Orders | Production release blocker for workflows requiring immutable shipping history. |
 | ORDERS-02 | Medium | `Domain/Orders/CancelOrder::cancel` can succeed when an order item has no inventory row, without reporting the missing restock. | Reject the transition or report and durably record the discrepancy. | Checkout and Orders | Review before enabling unattended cancellation. |
-| API-01 | Medium | Existing operations documented with status-only success responses cannot be protected at payload-field level by the OpenAPI baseline. | Document published payloads against controller outputs and response tests. | Subsequent API contract review | Contract coverage gap. Existing runtime APIs stay intact. |
+| API-01 | Medium | The initial audit found 142 operations with status-only success documentation. | Document published payloads against controller outputs and response tests. | Phase 02 pre-merge review | Closed for the identified success responses. |
 | API-02 | Low | `/api/user` duplicates the identity purpose of the profile API and predates the supported contract. Its route remains protected. | Owner confirms support or approves a deprecation process. | API governance | No release blocker. |
 | DB-01 | Medium | Functional lock paths and repeated cancellation are tested, while concurrent checkout/cancellation has no dedicated simultaneous-process proof in this phase. | Exercise concurrent writes with independent PostgreSQL sessions. | Checkout and Orders / Inventory | Verification gap, with no concurrency result claimed. |
 
@@ -63,7 +63,7 @@ The payment lifecycle, role model and tenant architecture are outside this phase
 | `php artisan route:list --json` | Laravel 13.46 | 187 collection entries after the change |
 | `php artisan l5-swagger:generate` | L5 Swagger 8.6 | Passed, with a matching checksum on repeat generation |
 | PHP lint, targeted Pint and `git diff --check` | Local checkout | Passed |
-| GitHub Actions workflow validation | Local YAML parsing and public action ref verification | Workflow execution requires an actual branch push or pull request |
+| GitHub Actions workflow validation | Local YAML parsing and public action ref verification | The [pre-merge review](phase-02-premerge.md) records the results from the actual pushed run |
 
 ## File changes
 

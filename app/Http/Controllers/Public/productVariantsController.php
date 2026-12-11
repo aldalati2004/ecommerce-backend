@@ -32,7 +32,7 @@ class productVariantsController extends Controller
     #[OA\Parameter(name: 'search', in: 'query', required: false, schema: new OA\Schema(type: 'string'), description: 'Search by sku or product name')]
     #[OA\Parameter(name: 'price_min', in: 'query', required: false, schema: new OA\Schema(type: 'number'), description: 'Min price in USD (base currency)')]
     #[OA\Parameter(name: 'price_max', in: 'query', required: false, schema: new OA\Schema(type: 'number'), description: 'Max price in USD (base currency)')]
-    #[OA\Response(response: 200, description: 'Return paginated product variants')]
+    #[OA\Response(response: 200, description: 'Return paginated product variants', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedPublicProductVariantsIndex'))]
     public function index(Request $request)
     {
         $inStock = $request->boolean('in_stock');
@@ -96,7 +96,7 @@ class productVariantsController extends Controller
     #[OA\Parameter(ref: '#/components/parameters/X-Currency')]
     #[OA\Parameter(name: 'productId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
     #[OA\Parameter(name: 'variantId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Return product variant')]
+    #[OA\Response(response: 200, description: 'Return product variant', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedPublicProductVariantsViewoneversionproduct'))]
     #[OA\Response(response: 404, description: 'Variant not found')]
     public function viewoneversionproduct(int $productId, int $variantId)
     {
@@ -119,7 +119,7 @@ class productVariantsController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'productId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedPublicProductVariantsIndexByProduct'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function indexByProduct(int $productId)
     {

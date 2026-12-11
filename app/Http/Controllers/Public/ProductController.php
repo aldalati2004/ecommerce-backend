@@ -21,7 +21,7 @@ class ProductController extends Controller
     #[OA\Parameter(name: 'search', in: 'query', required: false, schema: new OA\Schema(type: 'string'))]
     #[OA\Parameter(name: 'category_id', in: 'query', required: false, schema: new OA\Schema(type: 'integer'))]
     #[OA\Parameter(name: 'brand_id', in: 'query', required: false, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedPublicProductIndex'))]
     public function index()
     {
         $product = QueryBuilder::for(Product::query()->where('is_active', true))
@@ -56,7 +56,7 @@ class ProductController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedPublicProductShow'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $id)
     {

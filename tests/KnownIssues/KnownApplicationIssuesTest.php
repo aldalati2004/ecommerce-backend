@@ -42,9 +42,15 @@ class KnownApplicationIssuesTest extends TestCase
         $order = $this->auditOrder($this->auditUser());
         inventory::where('product_variant_id', $order->sale_order_items()->sole()->product_variant_id)->delete();
         $response = $this->patchJson("/api/saleOrder/{$order->id}/cancel");
-        $body = json_encode($response->json(), JSON_THROW_ON_ERROR);
-
-        $this->assertTrue($response->status() !== 200 || str_contains($body, 'inventor') || str_contains($body, 'stock'),
+        $status = $response->status();
+        $this->assertContains($status, [200, 409, 422], 'ORDERS-02: expected an explicit warning or a controlled inventory rejection.');
+        $details = $status === 200
+            ? $response->json('warnings', [])
+            : ['message' => $response->json('message'), 'errors' => $response->json('errors')];
+        $this->assertMatchesRegularExpression('/inventory|stock/i', json_encode($details, JSON_THROW_ON_ERROR),
             'ORDERS-02: cancellation completed without reporting missing inventory.');
+        if ($status !== 200) {
+            $this->assertSame('pending', $order->fresh()->status);
+        }
     }
 }

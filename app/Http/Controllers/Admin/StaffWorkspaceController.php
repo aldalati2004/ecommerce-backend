@@ -11,7 +11,7 @@ use OpenApi\Attributes as OA;
 class StaffWorkspaceController extends Controller
 {
     #[OA\Get(path: '/api/admin/staff-workspace', summary: 'Get the assigned branch and allowed operations for a branch employee', security: [['Bearer' => []]], tags: ['Stores'])]
-    #[OA\Response(response: 200, description: 'Identity, role, assigned store, branch, and permissions')]
+    #[OA\Response(response: 200, description: 'Identity, role, assigned store, branch, and permissions', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminStaffWorkspaceInvoke'))]
     #[OA\Response(response: 403, description: 'Requires an assigned branch role')]
     public function __invoke(Request $request)
     {

@@ -12,11 +12,12 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Audit\Support\AuditFixtures;
 use Tests\TestCase;
 
 class CommerceOverviewTest extends TestCase
 {
-    use RefreshDatabase;
+    use AuditFixtures, RefreshDatabase;
 
     public static function changes(): array
     {
@@ -57,7 +58,9 @@ class CommerceOverviewTest extends TestCase
             ->assertJsonPath('metrics.buyers', [1, 1])
             ->assertJsonPath('trends.sales.percent', '25.0')
             ->assertJsonPath('series.5.date', '2026-12-05')
-            ->assertJsonPath('series.5.sales', '125.0000');
+            ->assertJsonPath('series.5.sales', '125.0000')
+            ->assertJsonPath('top_products.0.units', 2)
+            ->assertJsonStructure(['top_products' => [['id', 'name', 'units', 'image']]]);
         $this->getJson('/api/admin/overview?period=7d&currency=SYP')->assertOk()
             ->assertJsonPath('metrics.sales.0', '700000.0000')->assertJsonPath('metrics.orders.0', 2);
         $this->getJson('/api/admin/overview?branch_slug=main')->assertUnprocessable();
@@ -96,5 +99,12 @@ class CommerceOverviewTest extends TestCase
         $method = $store->paymentMethods()->firstOrCreate(['name' => 'cash']);
         $order->payment()->forceCreate(['store_id' => $store->id, 'branch_id' => $branch->id,
             'payment_method_id' => $method->id, 'status' => 'paid', 'amount' => $amount, 'currency_code' => $currency, 'paid_at' => $date]);
+        [$variant, , $product] = $this->auditVariant();
+        $product->forceFill(['store_id' => $store->id])->save();
+        $variant->forceFill(['store_id' => $store->id])->save();
+        $order->sale_order_items()->create([
+            'product_variant_id' => $variant->id, 'product_name' => $product->name, 'sku' => $variant->sku,
+            'quantity' => 2, 'unit_price' => $amount, 'currency_code' => $currency,
+        ]);
     }
 }

@@ -34,7 +34,7 @@ class SaleOrdersController extends Controller
     #[OA\Get(path: '/api/checkout/quote', summary: 'Review the current total including shipping', operationId: 'quoteCheckout', security: [['Bearer' => []]], tags: ['User - Orders'])]
     #[OA\Parameter(name: 'shipping_method_id', in: 'query', required: true, schema: new OA\Schema(type: 'integer'))]
     #[OA\Parameter(ref: '#/components/parameters/X-Currency')]
-    #[OA\Response(response: 200, description: 'Checkout total and shipping amount as decimal strings')]
+    #[OA\Response(response: 200, description: 'Checkout total and shipping amount as decimal strings', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserSaleOrdersQuote'))]
     #[OA\Response(response: 422, description: 'Empty cart, invalid shipping method or unavailable items')]
     public function quote(Request $request, CheckoutTotals $totals, CurrencyConverter $converter)
     {
@@ -57,7 +57,7 @@ class SaleOrdersController extends Controller
         tags: ['User - Orders'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserSaleOrdersIndex'))]
     public function index()
     {
         $saleOrders = SaleOrders::where('user_id', Auth::id())->with('shipment')->get();
@@ -74,7 +74,7 @@ class SaleOrdersController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserSaleOrdersShow'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $id)
     {
@@ -99,7 +99,7 @@ class SaleOrdersController extends Controller
 
     #[OA\Patch(path: '/api/my-orders/{id}/cancel', summary: 'Cancel my pending order before shipment', operationId: 'cancelMyOrder', security: [['Bearer' => []]], tags: ['User - Orders'])]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Order cancelled and reserved inventory released')]
+    #[OA\Response(response: 200, description: 'Order cancelled and reserved inventory released', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserSaleOrdersCancel'))]
     #[OA\Response(response: 404, description: 'Order not found for this customer')]
     #[OA\Response(response: 422, description: 'The order can no longer be cancelled')]
     public function cancel(Request $request, int $id, CancelOrder $cancellation)
@@ -115,7 +115,7 @@ class SaleOrdersController extends Controller
         ])),
     )]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 201, description: 'Return requested')]
+    #[OA\Response(response: 201, description: 'Return requested', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserSaleOrdersRequestReturn'))]
     #[OA\Response(response: 404, description: 'Order or item not found for this customer')]
     #[OA\Response(response: 422, description: 'Order is ineligible or the quantity exceeds eligible units')]
     public function requestReturn(Request $request, int $id, ManageOrderReturns $returns)

@@ -16,7 +16,7 @@ class ProductImagesController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(ref: '#/components/parameters/page')]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedPublicProductImagesIndex'))]
     public function index()
     {
         $images = ProductImages::with(['product'])->paginate(10);
@@ -33,7 +33,7 @@ class ProductImagesController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'productId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedPublicProductImagesShow'))]
     public function show(int $productId)
     {
 
@@ -44,14 +44,14 @@ class ProductImagesController extends Controller
 
     #[OA\Get(
         path: '/api/productsImagePublic/{productId}/images/{imageId}',
-        description: 'Get image file of a product',
-        summary: 'Get image file of a product',
+        description: 'Get the stored image metadata for a product',
+        summary: 'Get product image metadata',
         tags: ['Public - Product Images'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'productId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
     #[OA\Parameter(name: 'imageId', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedPublicProductImagesShowProductImage'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function showProductImage(int $productId, int $imageId)
     {

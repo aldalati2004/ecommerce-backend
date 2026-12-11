@@ -1,6 +1,6 @@
 # Phase 02 dependency audit
 
-Composer's locked advisory database was queried before and after the targeted update. The baseline contained 52 advisories across nine packages, with five high, 39 medium, eight low and zero critical. The final advisory list was empty. The abandoned-package warning remains separate and still makes the standard Composer audit exit with status 1.
+Composer's locked advisory database was queried before and after the targeted update. The baseline contained 52 advisories across nine packages, with five high, 39 medium, eight low and zero critical. The final advisory list was empty. The standard strict Composer audit still exits with status 1 for the abandoned package. CI applies the temporary exception below.
 
 ## Compatible package updates
 
@@ -21,6 +21,8 @@ Composer's locked advisory database was queried before and after the targeted up
 | `symfony/routing` | v8.1.6 | v8.1.12 | 3 advisories cleared |
 
 The dry run kept Laravel on major 13, Guzzle on major 8 and Symfony on major 8. Symfony HTTP Kernel 8.1.12 required HTTP Foundation 8.1.12. PHP 8.4.1 is the locked graph minimum. Sanctum, Spatie Permission, Spatie Query Builder, L5 Swagger, and the existing Swagger schema generation approach stayed on their previous locks.
+
+During final audit policy verification on December 10, 2026, the live audit reported three advisories against `league/commonmark` 2.10.2. The gate blocked the audit. The lock was then updated to `league/commonmark` 2.10.9, the first patch that covers all three reports. Composer changed only that package. [GHSA-jj45-w5cj-2hc8](https://github.com/thephpleague/commonmark/security/advisories/GHSA-jj45-w5cj-2hc8) · [GHSA-h4px-59g8-q37c](https://github.com/thephpleague/commonmark/security/advisories/GHSA-h4px-59g8-q37c) · [GHSA-8q9g-2c37-97xp](https://github.com/thephpleague/commonmark/security/advisories/GHSA-8q9g-2c37-97xp)
 
 ## Application exposure and package scope
 
@@ -95,6 +97,18 @@ Fixed floor refers to the installed major/minor line. The linked upstream record
 
 ## Abandoned dependency
 
-L5 Swagger 8.6.0 directly requires `doctrine/annotations` and restricts `zircote/swagger-php` to 3.x or 4.x. The locked Doctrine package is still required. Composer reported abandonment, with no advisory for this package in either result. Removing it would require an approved Swagger major migration and a fresh compatibility check of OpenAPI generation, the current UI, and protected routes.
+L5 Swagger 8.6.0 directly requires `doctrine/annotations` and restricts `zircote/swagger-php` to 3.x or 4.x. Composer reported abandonment for the locked `doctrine/annotations` 2.0.2. The advisory report was empty.
+
+| Temporary CI exception | Details |
+| --- | --- |
+| Package | `doctrine/annotations`, abandonment only |
+| Owner | Backend maintainer `@aldalati2004` |
+| Approved | December 10, 2026 |
+| Review date | January 15, 2027 |
+| Removal plan | Check the supported Swagger release lines for a version that removes Doctrine Annotations. If only a major upgrade meets that requirement, seek separate approval. After an approved update, verify Swagger generation, UI access, protected docs routes, and the SQLite and PostgreSQL suites. When the strict locked audit passes, remove the exception and restore strict abandonment enforcement. If the package is still required on the review date, record the review outcome and a new review date. |
+
+CI runs `composer audit --locked --abandoned=report --format=json` and prints the complete report. The gate preserves Composer's failure status and rejects vulnerability advisories, including ignored advisories, and incomplete audits. It rejects any other abandoned package listed in the report or the lock file, including dev dependencies. The exception does not apply to advisories affecting Doctrine Annotations. [Composer policy documentation](https://getcomposer.org/doc/06-config.md#policy)
+
+The [pre-merge review](../quality/phase-02-premerge.md#dependency-decision) records the original failed GitHub job and the final local verification.
 
 Official release notes: [Laravel 13.46](https://github.com/laravel/framework/releases/tag/v13.46.0), [Symfony 8.1.12](https://github.com/symfony/symfony/releases/tag/v8.1.12), [Guzzle 8.6.4](https://github.com/guzzle/guzzle/releases/tag/8.6.4), [Carbon 3.15.2](https://github.com/briannesbitt/Carbon/releases/tag/3.15.2), [CommonMark 2.10.2](https://github.com/thephpleague/commonmark/releases/tag/2.10.2).

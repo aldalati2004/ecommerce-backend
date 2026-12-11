@@ -45,6 +45,6 @@ PostgreSQL exercises the native `ILIKE` search and actual `NUMERIC(16,4)` overfl
 
 ## CI and static checks
 
-`backend.yml` runs on pull requests, pushes to `main` and the Phase 02 branch, and manual dispatch. It tests SQLite on PHP 8.4 and 8.5 and PostgreSQL on PHP 8.5. A separate Composer audit job reports advisories and abandoned packages. The job currently returns a failure for the existing abandoned Swagger dependency. Manual dispatch can run `KnownIssues` and exposes its real result.
+`backend.yml` runs on pull requests, pushes to `main` and the Phase 02 branch, and manual dispatch. It tests SQLite on PHP 8.4 and 8.5 and PostgreSQL on PHP 8.5. The workflow creates a comment-only `.env.testing` so Laravel can load its test environment in a clean checkout. PHPUnit and the job supply the test settings. PHPUnit displays warnings and fails for them. A separate Composer audit job blocks vulnerability advisories and all abandonments outside the approved exception. Manual dispatch can run `KnownIssues` and exposes its real result. [Dependency audit policy](../security/dependency-audit.md#abandoned-dependency)
 
 The checked baseline uses PHP lint, targeted Pint, and reflection of every registered controller action. Larastan 3.16.0 declares compatibility with Laravel 13 and PHPStan 2.4+, so it is a candidate for a separately approved static-analysis rollout.

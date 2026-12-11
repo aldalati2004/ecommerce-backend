@@ -62,6 +62,8 @@ jobs:
           extensions: mbstring, pdo_sqlite, pdo_pgsql, gd
           tools: composer:2.11.1
           coverage: none
+      - name: Prepare the Laravel test environment
+        run: printf '%s\n' '# Test settings are supplied by CI and phpunit.xml.' > .env.testing
       - run: composer validate --strict
       - run: composer install --prefer-dist --no-interaction --no-progress --no-scripts
       - run: composer check-platform-reqs
@@ -70,7 +72,7 @@ jobs:
         if: matrix.database == 'pgsql'
         run: docker exec "${{ job.services.postgres.id }}" createdb -U phase02_ci ecommerce_migration_history_test
       - name: Unit, feature, audit and database regression tests
-        run: php artisan test --testsuite=Regression
+        run: php artisan test --testsuite=Regression --display-warnings --fail-on-warning
       - name: Check generated OpenAPI and PHP syntax
         if: matrix.php == '8.5' && matrix.database == 'sqlite'
         run: |
@@ -95,4 +97,12 @@ jobs:
           php-version: '8.5'
           tools: composer:2.11.1
           coverage: none
-      - run: composer audit --locked
+      - name: Audit locked packages and enforce the abandonment exception
+        run: |
+          audit_report=$(mktemp)
+          trap 'rm -f "$audit_report"' EXIT
+          audit_status=0
+          composer audit --locked --abandoned=report --format=json > "$audit_report" || audit_status=$?
+          cat "$audit_report"
+          php .github/scripts/check-composer-audit.php "$audit_report" composer.lock
+          exit "$audit_status"

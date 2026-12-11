@@ -27,7 +27,7 @@ class InventoryController extends Controller
     #[OA\Parameter(ref: '#/components/parameters/page')]
     #[OA\Parameter(name: 'filter[search]', in: 'query', description: 'Product name or SKU', schema: new OA\Schema(type: 'string'))]
     #[OA\Parameter(name: 'filter[stock_status]', in: 'query', schema: new OA\Schema(type: 'string', enum: ['in_stock', 'out_of_stock']))]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminInventoryIndex'))]
     public function index()
     {
         $inventory = QueryBuilder::for(
@@ -71,7 +71,7 @@ class InventoryController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminInventoryShow'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $id)
     {
@@ -103,7 +103,7 @@ class InventoryController extends Controller
             )
         )
     )]
-    #[OA\Response(response: 201, description: 'Success')]
+    #[OA\Response(response: 201, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminInventoryStore'))]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function store(StoreInventoryRequest $request)
     {
@@ -140,7 +140,7 @@ class InventoryController extends Controller
             schema: new OA\Schema(type: 'object')
         )
     )]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminInventoryInternalIssuance'))]
     #[OA\Response(response: 404, description: 'Not found')]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function Internal_Issuance(UpdateInventoryRequest $request)
@@ -190,7 +190,7 @@ class InventoryController extends Controller
             )
         )
     )]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminInventoryUpdate'))]
     #[OA\Response(response: 404, description: 'Not found')]
     #[OA\Response(response: 409, description: 'Stock changed after the form was opened')]
     #[OA\Response(response: 422, description: 'Validation error')]

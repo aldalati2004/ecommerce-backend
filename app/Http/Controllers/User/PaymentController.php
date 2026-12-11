@@ -22,7 +22,7 @@ class PaymentController extends Controller
         tags: ['User - Payments'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserPaymentViewmyPayments'))]
     public function viewmyPayments()
     {
         $payment = Payment::whereHas('saleOrder', fn ($query) => $query->where('user_id', Auth::id()))
@@ -46,7 +46,7 @@ class PaymentController extends Controller
             schema: new OA\Schema(type: 'object')
         )
     )]
-    #[OA\Response(response: 201, description: 'Success')]
+    #[OA\Response(response: 201, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserPaymentStore'))]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function store(StorePaymentRequest $request)
     {

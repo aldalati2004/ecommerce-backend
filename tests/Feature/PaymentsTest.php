@@ -17,11 +17,13 @@ use App\Models\SaleOrders;
 use App\Models\ShippingMethods;
 use App\Models\Store;
 use App\Models\User;
+use Brick\Math\BigDecimal;
 use Database\Seeders\CurrencySeeder;
 use Database\Seeders\PaymentMethodSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -191,24 +193,27 @@ class PaymentsTest extends TestCase
         $url = $order->json('sham_cash.qr_image_url');
         $this->assertStringEndsWith("/api/my-orders/{$orderId}/sham-cash/qr", $url);
 
-        Sanctum::actingAs($admin);
-        $this->post($upload, ['qr_image' => UploadedFile::fake()->image('second.png', 110, 110)])->assertOk();
-        $this->assertNotSame($firstPath, $method->refresh()->qr_path);
+        foreach (['jpeg', 'webp'] as $format) {
+            Sanctum::actingAs($admin);
+            $this->post($upload, ['qr_image' => UploadedFile::fake()->image("replacement.{$format}")])->assertOk();
+            $this->assertNotSame($firstPath, $method->refresh()->qr_path);
 
-        Sanctum::actingAs($user);
-        $image = $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
-        $this->assertSame($firstImage, $image->streamedContent());
+            Sanctum::actingAs($user);
+            $image = $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
+            $this->assertSame($firstImage, $image->streamedContent());
 
-        [$newAddress, $newShipping] = $this->makeCheckoutFixtures($otherUser = $this->makeUser());
-        Sanctum::actingAs($otherUser);
-        $this->get($url)->assertNotFound();
-        $nextOrder = $this->postJson('/api/saleOrder', [
-            'address_id' => $newAddress->id,
-            'shipping_method_id' => $newShipping->id,
-            'payment_method_id' => $method->id,
-        ])->assertOk();
-        $nextImage = $this->get($nextOrder->json('sham_cash.qr_image_url'))->assertOk();
-        $this->assertSame(Storage::disk('local')->get($method->qr_path), $nextImage->streamedContent());
+            [$newAddress, $newShipping] = $this->makeCheckoutFixtures($otherUser = $this->makeUser());
+            Sanctum::actingAs($otherUser);
+            $this->get($url)->assertNotFound();
+            $nextOrder = $this->postJson('/api/saleOrder', [
+                'address_id' => $newAddress->id,
+                'shipping_method_id' => $newShipping->id,
+                'payment_method_id' => $method->id,
+            ])->assertOk();
+            $nextImage = $this->get($nextOrder->json('sham_cash.qr_image_url'))->assertOk()
+                ->assertHeader('Content-Type', "image/{$format}");
+            $this->assertSame(Storage::disk('local')->get($method->qr_path), $nextImage->streamedContent());
+        }
     }
 
     public function test_sham_cash_confirmation_matches_the_transfer_and_issues_one_invoice(): void
@@ -247,7 +252,7 @@ class PaymentsTest extends TestCase
         Sanctum::actingAs($this->makeUser());
         $this->postJson($sandboxUrl, $transfer)->assertNotFound();
         Sanctum::actingAs($user);
-        if (\Illuminate\Support\Facades\DB::getDriverName() === 'pgsql') {
+        if (DB::getDriverName() === 'pgsql') {
             $this->postJson($sandboxUrl, $transfer)->assertNotFound();
             $this->assertDatabaseEmpty('invoices');
             $this->assertSame('pending', $order->refresh()->status);
@@ -530,7 +535,7 @@ class PaymentsTest extends TestCase
             'amount' => $details['amount'],
             'currency_code' => $details['currency_code'],
         ]);
-        if (\Illuminate\Support\Facades\DB::getDriverName() === 'sqlite') {
+        if (DB::getDriverName() === 'sqlite') {
             $sandbox->assertOk()->assertJsonPath('invoice', $invoice);
         } else {
             $sandbox->assertNotFound();
@@ -732,8 +737,8 @@ class PaymentsTest extends TestCase
 
     private function storedMoney(string $decimal): string
     {
-        return \Illuminate\Support\Facades\DB::getDriverName() === 'pgsql'
-            ? (string) \Brick\Math\BigDecimal::of($decimal)->toScale(4)
+        return DB::getDriverName() === 'pgsql'
+            ? (string) BigDecimal::of($decimal)->toScale(4)
             : $decimal;
     }
 

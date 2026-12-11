@@ -178,11 +178,9 @@ Laravel runtime registration is the route source. Method targets are matched to 
 | `User/UserController` | `update` | API | `PUT /api/userme` |
 | `User/UserController` | `destroy` | API | `DELETE /api/userme` |
 
-## OpenAPI payload coverage
+## Original OpenAPI success-response gaps
 
-The following supported operations declare a success status but no success-response content schema. Route existence, path parameters, operation IDs, and Bearer requirements are still checked for these operations.
-
-142 operations.
+The initial audit identified these 142 operations. Their verified response statuses, controllers and regression cases are now indexed in [Verified success responses](../api/contracts/verified-success-responses.md).
 
 - `DELETE /api/AdminSpecification/{id}`
 - `DELETE /api/Admincurrencies/{id}`

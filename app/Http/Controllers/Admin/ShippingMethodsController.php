@@ -20,7 +20,7 @@ class ShippingMethodsController extends Controller
         tags: ['Admin - Shipping'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminShippingMethodsIndex'))]
     public function index()
     {
         $shipMethod = QueryBuilder::for(ShippingMethods::query())
@@ -54,7 +54,7 @@ class ShippingMethodsController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminShippingMethodsShow'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function show(int $id)
     {
@@ -84,7 +84,7 @@ class ShippingMethodsController extends Controller
             )
         )
     )]
-    #[OA\Response(response: 201, description: 'Success')]
+    #[OA\Response(response: 201, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function store(StoreShippingMethodsRequest $request)
     {
@@ -110,7 +110,7 @@ class ShippingMethodsController extends Controller
             schema: new OA\Schema(type: 'object')
         )
     )]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 201, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 404, description: 'Not found')]
     #[OA\Response(response: 422, description: 'Validation error')]
     public function update(UpdateShippingMethodsRequest $request, int $id)
@@ -131,7 +131,7 @@ class ShippingMethodsController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Deleted')]
+    #[OA\Response(response: 201, description: 'Deleted', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 404, description: 'Not found')]
     public function destroy(int $id)
     {

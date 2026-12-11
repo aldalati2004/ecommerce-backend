@@ -45,16 +45,12 @@ final class ApiSurface
                 if (! in_array($method, self::METHODS, true)) {
                     continue;
                 }
-                $parameters = [];
-                foreach ([...($item['parameters'] ?? []), ...($operation['parameters'] ?? [])] as $parameter) {
-                    if (isset($parameter['$ref'])) {
-                        $parameter = self::reference($spec, $parameter['$ref']);
-                    }
-                    $parameters[$parameter['in'].':'.$parameter['name']] = $parameter;
-                }
                 $operations[strtoupper($method).' '.$path] = [
                     ...$operation,
-                    'parameters' => $parameters,
+                    'parameters' => array_replace(
+                        self::parameters($spec, $item['parameters'] ?? [], $path),
+                        self::parameters($spec, $operation['parameters'] ?? [], strtoupper($method).' '.$path),
+                    ),
                     'security' => $operation['security'] ?? $spec['security'] ?? [],
                 ];
             }
@@ -62,6 +58,44 @@ final class ApiSurface
         ksort($operations);
 
         return $operations;
+    }
+
+    private static function parameters(array $spec, array $entries, string $location): array
+    {
+        $parameters = [];
+        foreach ($entries as $parameter) {
+            if (isset($parameter['$ref'])) {
+                $parameter = self::reference($spec, $parameter['$ref']);
+            }
+            $name = $parameter['in'] === 'header' ? strtolower($parameter['name']) : $parameter['name'];
+            $key = $parameter['in'].':'.$name;
+            if (array_key_exists($key, $parameters)) {
+                throw new JsonException("Duplicate OpenAPI parameter {$key} at {$location}");
+            }
+            $parameters[$key] = $parameter;
+        }
+
+        return $parameters;
+    }
+
+    public static function security(array $alternatives): array
+    {
+        foreach ($alternatives as &$requirements) {
+            ksort($requirements);
+            foreach ($requirements as &$scopes) {
+                sort($scopes);
+            }
+        }
+        unset($requirements, $scopes);
+        usort($alternatives, fn ($a, $b) => json_encode($a) <=> json_encode($b));
+
+        return $alternatives;
+    }
+
+    public static function requiresBearer(array $alternatives): bool
+    {
+        return $alternatives !== []
+            && array_all($alternatives, fn (array $requirements) => array_key_exists('Bearer', $requirements));
     }
 
     public static function reference(array $spec, string $reference): array
@@ -108,6 +142,8 @@ final class ApiSurface
                 unset($node[$key]);
             } elseif (is_array($item)) {
                 $node[$key] = self::contractData($item, in_array($key, ['properties', 'schemas', 'headers'], true));
+            } elseif ($key === 'name' && ($node['in'] ?? '') === 'header') {
+                $node[$key] = strtolower($item);
             }
         }
         if (! array_is_list($node)) {

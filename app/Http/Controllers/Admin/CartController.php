@@ -25,7 +25,7 @@ class CartController extends Controller
     #[OA\Parameter(name: 'filter[user_id]', in: 'query', schema: new OA\Schema(type: 'integer'))]
     #[OA\Parameter(name: 'filter[search]', in: 'query', description: 'Search customer names and email.', schema: new OA\Schema(type: 'string'))]
     #[OA\Parameter(name: 'sort', in: 'query', description: 'Sort by created_at or updated_at. Prefix a field with - for descending order.', schema: new OA\Schema(type: 'string'))]
-    #[OA\Response(response: 200, description: 'Success')]
+    #[OA\Response(response: 200, description: 'Success', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminCartIndex'))]
     #[OA\Response(response: 401, description: 'Authentication required')]
     #[OA\Response(response: 403, description: 'Missing permission or outside assigned scope')]
     public function index()

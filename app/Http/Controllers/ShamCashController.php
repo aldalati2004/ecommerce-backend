@@ -32,7 +32,7 @@ class ShamCashController extends Controller
         )),
         tags: ['Sham-Cash', 'Admin - Payments'],
     )]
-    #[OA\Response(response: 200, description: 'QR saved and Sham Cash enabled')]
+    #[OA\Response(response: 200, description: 'QR saved and Sham Cash enabled', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedStorefrontShamCashUpload'))]
     #[OA\Response(response: 403, description: 'Missing permission')]
     #[OA\Response(response: 422, description: 'Invalid image')]
     public function upload(Request $request)
@@ -88,7 +88,13 @@ class ShamCashController extends Controller
         tags: ['User - Payments'],
     )]
     #[OA\Parameter(name: 'order', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
-    #[OA\Response(response: 200, description: 'Receiving QR image')]
+    #[OA\Response(response: 200, description: 'Receiving QR image',
+        content: [
+            new OA\MediaType(mediaType: 'image/jpeg', schema: new OA\Schema(type: 'string', format: 'binary')),
+            new OA\MediaType(mediaType: 'image/png', schema: new OA\Schema(type: 'string', format: 'binary')),
+            new OA\MediaType(mediaType: 'image/webp', schema: new OA\Schema(type: 'string', format: 'binary')),
+        ],
+    )]
     #[OA\Response(response: 404, description: 'Image or order not available')]
     #[OA\Response(response: 422, description: 'Payment requires merchant review before another transfer')]
     public function image(Request $request, int $order)

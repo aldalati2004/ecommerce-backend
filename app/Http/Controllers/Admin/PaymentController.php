@@ -121,7 +121,7 @@ class PaymentController extends Controller
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
     #[OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'), example: 1)]
-    #[OA\Response(response: 200, description: 'Payment confirmed')]
+    #[OA\Response(response: 200, description: 'Payment confirmed', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedAdminPaymentConfirmpayment'))]
     #[OA\Response(response: 401, description: 'Unauthenticated')]
     #[OA\Response(response: 403, description: 'Missing confirm payment permission')]
     #[OA\Response(response: 404, description: 'Payment not found')]
