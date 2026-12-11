@@ -14,7 +14,7 @@ class UpdateCartRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'quantity' => ['sometimes', 'integer', 'min:0'],
+            'quantity' => ['required', 'integer', 'min:0'],
         ];
     }
 }

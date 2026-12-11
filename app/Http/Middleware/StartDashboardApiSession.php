@@ -8,7 +8,7 @@ use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 class StartDashboardApiSession
 {
-    public function __construct(private EnsureFrontendRequestsAreStateful $stateful) {}
+    public function __construct(private EnsureFrontendRequestsAreStateful $stateful, private CheckAccountSessionVersion $sessions) {}
 
     public function handle(Request $request, Closure $next)
     {
@@ -17,6 +17,6 @@ class StartDashboardApiSession
             return $next($request);
         }
 
-        return $this->stateful->handle($request, $next);
+        return $this->stateful->handle($request, fn (Request $request) => $this->sessions->handle($request, $next));
     }
 }

@@ -14,7 +14,7 @@ class WorkspaceLoginTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_credentials_determine_the_workspace_and_only_staff_tokens_expire_in_twelve_hours(): void
+    public function test_credentials_determine_the_workspace_and_token_expiration(): void
     {
         $this->seed(RolePermissionSeeder::class);
         $store = Store::where('slug', Store::DEFAULT_SLUG)->firstOrFail();
@@ -36,12 +36,8 @@ class WorkspaceLoginTest extends TestCase
             $token = $this->signIn($account, 'password')->assertOk()
                 ->assertJsonPath('workspace', $workspace)->assertJsonMissingPath('user.password')->json('Token');
             $expiration = $account->tokens()->sole()->expires_at;
-            if ($workspace === 'shop') {
-                $this->assertNull($expiration);
-                continue;
-            }
-
-            $this->assertEqualsWithDelta(now()->addHours(12)->timestamp, $expiration->timestamp, 3);
+            $this->assertNotNull($expiration);
+            $this->assertEqualsWithDelta(now()->addHours($workspace === 'shop' ? 24 : 12)->timestamp, $expiration->timestamp, 3);
             if (in_array($workspace, BranchStaff::DASHBOARDS, true)) {
                 $this->withToken($token)->getJson('/api/admin/staff-workspace')->assertOk()
                     ->assertJsonPath('workspace', $workspace)->assertJsonCount(1, 'branches')->assertJsonPath('branches.0.id', $branch->id);

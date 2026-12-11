@@ -2,19 +2,21 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Domain\Customers\AccountIdentity;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
 use App\Support\BranchStaff;
 use App\Support\StaffDashboard;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use OpenApi\Attributes as OA;
 
 class LoginController extends Controller
 {
     #[OA\Post(
         path: '/api/login',
-        description: 'Send either email or phone with your password to get a Sanctum bearer token. Phone sign-in is available to customer accounts only.',
+        description: 'Send either email or phone with your password to get a Sanctum bearer token. Phone sign-in is available to customer accounts only. By default, staff tokens expire after 12 hours and customer tokens after 24 hours. Tokens without an expiry require a new login.',
         summary: 'Login',
         tags: ['Auth'],
     )]
@@ -60,9 +62,15 @@ class LoginController extends Controller
     ], content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     public function login(LoginRequest $request)
     {
-        $validate = $request->validated();
+        return DB::transaction(fn () => $this->authenticate($request->validated()), 3);
+    }
+
+    private function authenticate(array $validate)
+    {
         $phone = $validate['phone'] ?? null;
-        $user = $phone === null ? $this->findByEmail($validate['email']) : User::where('phone', $phone)->first();
+        $user = $phone === null
+            ? AccountIdentity::find('email', $validate['email'], lock: true)
+            : AccountIdentity::find('phone', $phone, lock: true);
         if (! $user || ! Hash::check($validate['password'], $user->password)) {
             return response()->json(['message' => $phone === null ? 'E-mail or password is incorrect ' : __('auth.failed')], 401);
         }
@@ -111,9 +119,7 @@ class LoginController extends Controller
                 'manager' => 'store_manager_panel',
                 default => 'branch_staff_panel',
             };
-            $token = $workspace === 'shop'
-                ? $user->createToken('auth_token')->plainTextToken
-                : $user->createToken($tokenName, ['*'], now()->addHours(12))->plainTextToken;
+            $token = $this->issueToken($user, $workspace === 'shop' ? 'auth_token' : $tokenName, $isCustomer);
 
             return response()->json([
                 'message' => 'Login successful', 'Token' => $token, 'workspace' => $workspace,
@@ -122,17 +128,20 @@ class LoginController extends Controller
             ]);
         }
 
-        $token = $dashboard === null
-            ? $user->createToken('auth_token')->plainTextToken
-            : $user->createToken($audience.'_panel', ['*'], now()->addHours(12))->plainTextToken;
+        $token = $this->issueToken($user, $dashboard === null ? 'auth_token' : $audience.'_panel', $isCustomer);
 
         return response()->json(['message' => 'Login successful', 'Token' => $token], 200);
     }
 
-    private function findByEmail(string $email): ?User
+    private function issueToken(User $user, string $name, bool $isCustomer): string
     {
-        $matches = User::whereRaw('LOWER(email) = ?', [$email])->limit(2)->get();
+        $key = $isCustomer ? 'sanctum.customer_token_hours' : 'sanctum.staff_token_hours';
+        $configured = config($key);
+        $hours = is_int($configured) || is_string($configured)
+            ? filter_var($configured, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 8760]])
+            : false;
+        $hours = $hours === false ? ($isCustomer ? 24 : 12) : $hours;
 
-        return $matches->count() === 1 ? $matches->first() : null;
+        return $user->createToken($name, ['*'], now()->addHours($hours))->plainTextToken;
     }
 }

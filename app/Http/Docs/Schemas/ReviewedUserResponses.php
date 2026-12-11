@@ -610,7 +610,7 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'f_name', type: 'string'),
                 new OA\Property(property: 'id', type: 'integer'),
                 new OA\Property(property: 'l_name', type: 'string'),
-                new OA\Property(property: 'phone', type: 'string'),
+                new OA\Property(property: 'phone', type: 'string', nullable: true),
                 new OA\Property(property: 'phone_verified_at', type: 'string', nullable: true),
                 new OA\Property(
                     property: 'roles',

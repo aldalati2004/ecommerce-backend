@@ -226,7 +226,7 @@ class SaleOrdersController extends Controller
         [$order, $payment] = DB::transaction(function () use ($request, $totals, $converter, $paymentCode) {
             $user = Auth::user();
             /** @var Cart */
-            $cart = $user->cart()->with('cartitems.productVariants.product')->lockForUpdate()->first();
+            $cart = Cart::lockForUser($user)?->load('cartitems.productVariants.product');
             $this->validateCart($cart);
             $shipping = ShippingMethods::findOrFail(
                 $request->validated('shipping_method_id')

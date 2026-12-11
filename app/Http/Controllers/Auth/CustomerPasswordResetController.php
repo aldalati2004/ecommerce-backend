@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Domain\Customers\CustomerCode;
+use App\Domain\Customers\AccountIdentity;
 use App\Domain\Customers\ResetCustomerPassword;
 use App\Domain\Customers\VerifyCustomerEmail;
 use App\Http\Controllers\Controller;
@@ -22,12 +23,13 @@ final class CustomerPasswordResetController extends Controller
     #[OA\Response(response: 503, description: 'Email delivery unavailable')]
     public function send(Request $request, VerifyCustomerEmail $mail, ResetCustomerPassword $reset): JsonResponse
     {
+        AccountIdentity::normalizeInput($request, 'email');
         $validated = $request->validate(['email' => 'required|string|email|max:255']);
         if (! $mail->deliveryAvailable()) {
             return response()->json(['message' => __('customer_auth.reset_unavailable')], 503);
         }
 
-        defer(fn () => $reset->send(strtolower($validated['email'])));
+        defer(fn () => $reset->send($validated['email']));
 
         return response()->json(['message' => __('customer_auth.reset_requested')], 202);
     }
@@ -39,10 +41,11 @@ final class CustomerPasswordResetController extends Controller
             new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
             new OA\Property(property: 'password_confirmation', type: 'string', format: 'password'),
         ])))]
-    #[OA\Response(response: 200, description: 'Password changed and existing API tokens revoked', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
+    #[OA\Response(response: 200, description: 'Password changed. Existing tokens and sessions are invalidated.', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedMessage'))]
     #[OA\Response(response: 422, description: 'Invalid input or invalid, expended, or expired code')]
     public function update(Request $request, ResetCustomerPassword $reset): JsonResponse
     {
+        AccountIdentity::normalizeInput($request, 'email');
         $validated = $request->validate([
             'email' => 'required|string|email|max:255',
             'code' => ['bail', 'required', 'string', 'regex:/\A'.CustomerCode::FORMAT.'\z/'],
@@ -53,7 +56,7 @@ final class CustomerPasswordResetController extends Controller
             }],
         ], ['code.regex' => __('customer_auth.invalid_reset_code')]);
 
-        if (! $reset->reset(strtolower($validated['email']), $validated['code'], $validated['password'])) {
+        if (! $reset->reset($validated['email'], $validated['code'], $validated['password'])) {
             throw ValidationException::withMessages(['code' => __('customer_auth.invalid_reset_code')]);
         }
 

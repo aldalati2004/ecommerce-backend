@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Domain\Customers\AccountIdentity;
+use App\Domain\Customers\ChangeAccountAccess;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Console\Command;
@@ -18,7 +20,7 @@ class SetStoreOwner extends Command
     {
         return DB::transaction(function () {
             Store::where('slug', Store::DEFAULT_SLUG)->lockForUpdate()->firstOrFail();
-            $owner = User::where('email', $this->argument('email'))->lockForUpdate()->first();
+            $owner = AccountIdentity::find('email', $this->argument('email'), lock: true);
 
             if (! $owner || $owner->store_id) {
                 $this->error('Choose an existing account that is not assigned to an individual store.');
@@ -33,8 +35,7 @@ class SetStoreOwner extends Command
                 return self::FAILURE;
             }
 
-            $owner->syncPermissions([]);
-            $owner->syncRoles($role);
+            ChangeAccountAccess::assign($owner, $role, null, null);
             $this->info('Super administrator assigned.');
 
             return self::SUCCESS;

@@ -50,7 +50,7 @@ class AAuthTest extends TestCase
     public function test_logout_revokes_token(): void
     {
         $user = $this->auditUser();
-        $token = $user->createToken('t')->plainTextToken;
+        $token = $user->createToken('t', ['*'], now()->addHour())->plainTextToken;
         $this->withHeader('Authorization', 'Bearer '.$token)->postJson('/api/logout')->assertOk();
         // NOTE: reusing the same token in a later request inside one PHPUnit test
         // can hit Sanctum's per-app guard cache; assert revocation at the DB level,

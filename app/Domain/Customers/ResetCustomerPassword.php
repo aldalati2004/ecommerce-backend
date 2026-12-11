@@ -8,7 +8,6 @@ use App\Support\BranchStaff;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Throwable;
 
 final class ResetCustomerPassword
@@ -17,7 +16,7 @@ final class ResetCustomerPassword
 
     public function send(string $email): void
     {
-        $user = User::where('email', $email)->first();
+        $user = AccountIdentity::find('email', $email);
         if (! $this->isCustomer($user)) {
             return;
         }
@@ -30,7 +29,7 @@ final class ResetCustomerPassword
         }
 
         try {
-            Mail::to($user->email)->locale(app()->getLocale())->send(new CustomerPasswordReset($code, CustomerAuthCodes::MINUTES));
+            Mail::to(CustomerEmail::normalize($user->email))->locale(app()->getLocale())->send(new CustomerPasswordReset($code, CustomerAuthCodes::MINUTES));
         } catch (Throwable $exception) {
             $this->codes->invalidate($id, $digest);
             Log::warning('Customer password reset email could not be delivered.', ['exception' => $exception::class]);
@@ -40,18 +39,14 @@ final class ResetCustomerPassword
     public function reset(string $email, string $code, string $password): bool
     {
         return DB::transaction(function () use ($email, $code, $password) {
-            $user = User::where('email', $email)->lockForUpdate()->first();
+            $user = AccountIdentity::find('email', $email, lock: true);
             if (! $this->isCustomer($user)
                 || ! $this->codes->consume(CustomerCode::digest('password', (string) $user->id), $this->digest($user, $code))) {
                 return false;
             }
 
-            $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
-            $user->tokens()->delete();
-
-            if (config('session.driver') === 'database') {
-                DB::connection(config('session.connection'))->table(config('session.table'))->where('user_id', $user->id)->delete();
-            }
+            $user->forceFill(['password' => $password]);
+            RevokeAuthentication::for($user);
 
             return true;
         }, 3);
@@ -64,6 +59,6 @@ final class ResetCustomerPassword
 
     private function digest(User $user, string $code): string
     {
-        return CustomerCode::digest('password-reset', (string) $user->id, $user->email, $user->password, $code);
+        return CustomerCode::digest('password-reset', (string) $user->id, CustomerEmail::normalize($user->email), $user->password, $code);
     }
 }

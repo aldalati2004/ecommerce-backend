@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Domain\Customers\CustomerPhone;
+use App\Domain\Customers\AccountIdentity;
 use App\Domain\Customers\VerifyRegistrationPhone;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -33,6 +34,7 @@ final class RegistrationPhoneController extends Controller
     #[OA\Response(response: 503, description: 'SMS delivery unavailable')]
     public function send(Request $request, VerifyRegistrationPhone $verification)
     {
+        AccountIdentity::normalizeInput($request, 'email', 'phone');
         $web = $request->routeIs('shop.*');
         if ($web) {
             App::setLocale('ar');
@@ -44,7 +46,7 @@ final class RegistrationPhoneController extends Controller
             throw ValidationException::withMessages(['phone' => __('customer_auth.invalid_phone')]);
         }
 
-        $sent = $verification->send($phone, strtolower($data['email']));
+        $sent = $verification->send($phone, $data['email']);
         $message = __($sent ? 'customer_auth.sms_requested' : 'customer_auth.sms_unavailable');
         if ($web) {
             return back()->withInput($request->only(['phone', 'email', 'f_name', 'l_name']))

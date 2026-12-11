@@ -48,6 +48,7 @@ class UserController extends Controller
                 new OA\Property(property: 'phone', description: 'Optional. A valid Syrian local or international number, saved in E.164 and unique per account.', type: 'string', example: '0944 123 456'),
                 new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
                 new OA\Property(property: 'password_confirmation', description: 'Required to match password when it is supplied.', type: 'string', format: 'password'),
+                new OA\Property(property: 'current_password', description: 'Required when changing your password. The change invalidates existing tokens and sessions.', type: 'string', format: 'password'),
             ])
         )
     )]
@@ -58,7 +59,7 @@ class UserController extends Controller
     public function update(UpdateUserRequest $request, VerifyCustomerEmail $verification, UpdateAccount $account)
     {
         $user = $request->user();
-        $account->update($user, $request->validated());
+        $user = $account->update($user, $request->validated(), $user);
 
         if ($user->wasChanged('email') && $user->needsEmailVerification()) {
             $sent = $verification->send($user->email);

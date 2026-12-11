@@ -56,8 +56,8 @@ class OSecurityTest extends TestCase
     {
         $a = $this->auditUser();
         $b = $this->auditUser();
-        $ta = $a->createToken('a')->plainTextToken;
-        $tb = $b->createToken('b')->plainTextToken;
+        $ta = $a->createToken('a', ['*'], now()->addHour())->plainTextToken;
+        $tb = $b->createToken('b', ['*'], now()->addHour())->plainTextToken;
         $this->withHeader('Authorization', 'Bearer '.$ta)->getJson('/api/userme')->assertOk();
         // revoke a's token — assert at DB level (guard cache makes same-test HTTP re-check unreliable)
         $this->withHeader('Authorization', 'Bearer '.$ta)->postJson('/api/logout')->assertOk();
@@ -69,7 +69,7 @@ class OSecurityTest extends TestCase
     {
         // NormalizeAuthorizationHeader should accept "token" with quotes.
         $user = $this->auditUser();
-        $token = $user->createToken('q')->plainTextToken;
+        $token = $user->createToken('q', ['*'], now()->addHour())->plainTextToken;
         $res = $this->withHeader('Authorization', 'Bearer "'.$token.'"')->getJson('/api/userme');
         $res->assertOk();
     }

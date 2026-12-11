@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\NormalizeAuthorizationHeader;
+use App\Http\Middleware\CheckAccountSessionVersion;
 use App\Http\Middleware\ResolveCurrency;
 use App\Http\Middleware\ResolveStore;
 use App\Http\Middleware\RequireStoreAdmin;
@@ -8,6 +9,7 @@ use App\Http\Middleware\RequireCustomerAccess;
 use App\Http\Middleware\RequireConfirmedEmail;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\StartDashboardApiSession;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -34,6 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'email.confirmed' => RequireConfirmedEmail::class,
         ]);
         $middleware->api(prepend: [NormalizeAuthorizationHeader::class, StartDashboardApiSession::class, ResolveStore::class, ResolveCurrency::class]);
+        $middleware->web(append: [CheckAccountSessionVersion::class]);
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, CheckAccountSessionVersion::class);
         $middleware->append(SetLocale::class);
         $middleware->redirectGuestsTo(fn (Request $request) => match (true) {
             $request->is('panel', 'panel/*') => route('panel.login'),
@@ -42,7 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['code', 'phone_code']);
+        $exceptions->dontFlash(['code', 'phone_code', 'current_password']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

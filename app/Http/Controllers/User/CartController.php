@@ -136,9 +136,8 @@ class CartController extends Controller
         }
 
         /** @var User $user */
-        $cart = $user->cart()->firstOrCreate([]);
-
-        return DB::transaction(function () use ($cart, $validated) {
+        return DB::transaction(function () use ($user, $validated) {
+            $cart = Cart::lockForUser($user, create: true);
             $inventoryRecord = inventory::where(
                 'product_variant_id',
                 $validated['product_variant_id']
@@ -153,7 +152,6 @@ class CartController extends Controller
             $stock = (int) $inventoryRecord->quantity;
             $cartItem = $cart->cartitems()
                 ->where('product_variant_id', $validated['product_variant_id'])
-                ->lockForUpdate()
                 ->first();
 
             $currentQuantity = $cartItem ? (int) $cartItem->quantity : 0;
@@ -188,7 +186,7 @@ class CartController extends Controller
                 'item' => $cartItem,
                 'items_count' => $cart->cartitems()->count(),
             ], 201);
-        });
+        }, 3);
     }
 
     #[OA\Put(
@@ -219,35 +217,30 @@ class CartController extends Controller
         $user = Auth::user();
         $validated = $request->validated();
 
-        $cart = $user->cart()->first();
-        if (! $cart) {
-            return response()->json(['message' => 'Cart not found'], 400);
-        }
+        $quantity = (int) $validated['quantity'];
 
-        $cartItem = $cart->cartitems()->findOrFail($id);
-        $quantity = $validated['quantity'];
+        return DB::transaction(function () use ($user, $id, $quantity) {
+            $cart = Cart::lockForUser($user);
+            if (! $cart) {
+                return response()->json(['message' => 'Cart not found'], 400);
+            }
 
-        if ($quantity === 0) {
-            $cartItem->delete();
+            $cartItem = $cart->cartitems()->findOrFail($id);
+            if ($quantity === 0) {
+                $cartItem->delete();
 
-            return response()->json(['message' => 'Product removed from cart'], 200);
-        }
+                return response()->json(['message' => 'Product removed from cart'], 200);
+            }
 
-        $variant = productVariant::whereKey(
-            $cartItem->product_variant_id
-        )
-            ->whereHas('product', function ($query) {
-                $query->where('is_active', true);
-            })
-            ->first();
+            $variant = productVariant::whereKey($cartItem->product_variant_id)
+                ->whereHas('product', fn ($query) => $query->where('is_active', true))
+                ->exists();
+            if (! $variant) {
+                return response()->json([
+                    'message' => 'This product variant is unavailable or its product is inactive.',
+                ], 422);
+            }
 
-        if (! $variant) {
-            return response()->json([
-                'message' => 'This product variant is unavailable or its product is inactive.',
-            ], 422);
-        }
-
-        return DB::transaction(function () use ($cartItem, $quantity) {
             $inventoryRecord = inventory::where(
                 'product_variant_id',
                 $cartItem->product_variant_id
@@ -278,7 +271,7 @@ class CartController extends Controller
                 'message' => 'Cart item updated successfully',
                 'item' => $cartItem,
             ], 200);
-        });
+        }, 3);
     }
 
     #[OA\Delete(
@@ -295,16 +288,18 @@ class CartController extends Controller
     public function destroy(int $variant_id)
     {
         $user = Auth::user();
-        $cart = $user->cart()->first();
+        return DB::transaction(function () use ($user, $variant_id) {
+            $cart = Cart::lockForUser($user);
 
-        if (! $cart) {
-            return response()->json(['message' => 'Cart not found'], 400);
-        }
+            if (! $cart) {
+                return response()->json(['message' => 'Cart not found'], 400);
+            }
 
-        $cartItem = $cart->cartitems()->where('product_variant_id', $variant_id)->firstOrFail();
-        $cartItem->delete();
+            $cartItem = $cart->cartitems()->where('product_variant_id', $variant_id)->firstOrFail();
+            $cartItem->delete();
 
-        return response()->json(['message' => 'Product removed from cart successfully'], 200);
+            return response()->json(['message' => 'Product removed from cart successfully'], 200);
+        }, 3);
     }
 
     #[OA\Delete(
@@ -321,13 +316,15 @@ class CartController extends Controller
     {
 
         $user = Auth::user();
-        $cart = $user->cart()->first();
+        return DB::transaction(function () use ($user) {
+            $cart = Cart::lockForUser($user);
 
-        if (! $cart) {
-            return response()->json(['message' => 'Cart not found'], 400);
-        }
-        $cart->cartitems()->delete();
+            if (! $cart) {
+                return response()->json(['message' => 'Cart not found'], 400);
+            }
+            $cart->cartitems()->delete();
 
-        return response()->json(['message' => 'cart is empty'], 200);
+            return response()->json(['message' => 'cart is empty'], 200);
+        }, 3);
     }
 }
