@@ -34,19 +34,31 @@ class SaleOrdersController extends Controller
 
     #[OA\Get(path: '/api/checkout/quote', summary: 'Review the current total including shipping', operationId: 'quoteCheckout', security: [['Bearer' => []]], tags: ['User - Orders'])]
     #[OA\Parameter(name: 'shipping_method_id', in: 'query', required: true, schema: new OA\Schema(type: 'integer'))]
+    #[OA\Parameter(name: 'address_id', in: 'query', required: false, description: 'Include the customer delivery address to receive reviewed_address and address_token. Omit for a totals-only quote.', schema: new OA\Schema(type: 'integer'))]
     #[OA\Parameter(ref: '#/components/parameters/X-Currency')]
     #[OA\Response(response: 200, description: 'Checkout total and shipping amount as decimal strings', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserSaleOrdersQuote'))]
-    #[OA\Response(response: 422, description: 'Empty cart, invalid shipping method or unavailable items')]
+    #[OA\Response(response: 422, description: 'Empty cart, invalid address or shipping method, or unavailable items')]
     public function quote(Request $request, CheckoutTotals $totals, CurrencyConverter $converter)
     {
         $data = $request->validate([
+            'address_id' => ['sometimes', 'required', 'integer'],
             'shipping_method_id' => ['required', 'integer', StoreContext::exists('shipping_methods')->whereNull('deleted_at')],
         ]);
         $cart = $request->user()->cart()->with('cartitems.productVariants.product')->first();
         $this->validateCart($cart);
         $shipping = ShippingMethods::findOrFail($data['shipping_method_id']);
 
-        return response()->json($totals->calculate($cart, $shipping, $converter->current()))
+        $quote = $totals->calculate($cart, $shipping, $converter->current());
+        if (isset($data['address_id'])) {
+            $address = $request->user()->address()->find($data['address_id']);
+            if (! $address) {
+                throw ValidationException::withMessages(['address_id' => __('cart.checkout_address_changed')]);
+            }
+            $quote['reviewed_address'] = OrderAddressSnapshot::deliveryFields($address);
+            $quote['address_token'] = OrderAddressSnapshot::reviewToken($address);
+        }
+
+        return response()->json($quote)
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -146,6 +158,7 @@ class SaleOrdersController extends Controller
                 required: ['address_id', 'shipping_method_id'],
                 properties: [
                     new OA\Property(property: 'address_id', type: 'integer', example: 1),
+                    new OA\Property(property: 'expected_address_token', type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Pass address_token from the quote. A changed address returns 422. Legacy requests without this field do not check reviewed address contents.'),
                     new OA\Property(property: 'shipping_method_id', type: 'integer', example: 1),
                     new OA\Property(property: 'payment_method_id', type: 'integer', example: 1, nullable: true, description: 'Choose an active ID returned by GET /api/paymeth. If omitted, checkout uses PAYMENT_METHOD_ID when configured, or the first active method when no default is configured.'),
                     new OA\Property(property: 'expected_total', type: 'string', example: '42.50', description: 'Send this with expected_currency to reject a total that has changed since GET /api/checkout/quote.'),
@@ -164,7 +177,7 @@ class SaleOrdersController extends Controller
         ]),
     )]
     #[OA\Response(response: 401, description: 'Unauthenticated')]
-    #[OA\Response(response: 422, description: 'Validation or stock error')]
+    #[OA\Response(response: 422, description: 'Validation or stock error. Review the address again for errors.expected_address_token or errors.address_id.')]
     public function checkout(StoreSaleOrder $request, CheckoutTotals $totals, CurrencyConverter $converter)
     {
         return $this->placeOrder($request, $totals, $converter);
@@ -194,6 +207,7 @@ class SaleOrdersController extends Controller
         required: ['address_id', 'shipping_method_id'],
         properties: [
             new OA\Property(property: 'address_id', type: 'integer', example: 4),
+            new OA\Property(property: 'expected_address_token', type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Pass address_token from the quote. A changed address returns 422. Legacy requests without this field do not check reviewed address contents.'),
             new OA\Property(property: 'shipping_method_id', type: 'integer', example: 1),
             new OA\Property(property: 'expected_total', type: 'string', example: '150000', description: 'Send this with expected_currency to reject a total that has changed since GET /api/checkout/quote.'),
             new OA\Property(property: 'expected_currency', type: 'string', example: 'SYP'),
@@ -215,7 +229,7 @@ class SaleOrdersController extends Controller
         ], type: 'object'),
     )]
     #[OA\Response(response: 401, description: 'Unauthenticated')]
-    #[OA\Response(response: 422, description: 'Unsupported currency, inactive payment method or checkout validation error')]
+    #[OA\Response(response: 422, description: 'Unsupported currency, inactive payment method or checkout validation error. Review the address again for errors.expected_address_token or errors.address_id.')]
     public function checkoutShamCash(StoreSaleOrder $request, CheckoutTotals $totals, CurrencyConverter $converter)
     {
         return $this->placeOrder($request, $totals, $converter, PaymentMethod::SHAM_CASH);
@@ -236,6 +250,11 @@ class SaleOrdersController extends Controller
                 throw ValidationException::withMessages([
                     'address_id' => 'Address does not belong to user',
                 ]);
+            }
+
+            $expectedAddress = $request->validated('expected_address_token');
+            if ($expectedAddress !== null && ! hash_equals(OrderAddressSnapshot::reviewToken($address), $expectedAddress)) {
+                throw ValidationException::withMessages(['expected_address_token' => __('cart.checkout_address_changed')]);
             }
 
             $quantities = $cart->cartitems->groupBy('product_variant_id')->map(fn ($items) => $items->sum('quantity'));

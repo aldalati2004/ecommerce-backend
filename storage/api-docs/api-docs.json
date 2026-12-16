@@ -2862,6 +2862,11 @@
                                         "type": "integer",
                                         "example": 1
                                     },
+                                    "expected_address_token": {
+                                        "description": "Pass address_token from the quote. A changed address returns 422. Legacy requests without this field do not check reviewed address contents.",
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                    },
                                     "shipping_method_id": {
                                         "type": "integer",
                                         "example": 1
@@ -2914,7 +2919,7 @@
                         "description": "Unauthenticated"
                     },
                     "422": {
-                        "description": "Validation or stock error"
+                        "description": "Validation or stock error. Review the address again for errors.expected_address_token or errors.address_id."
                     }
                 },
                 "security": [
@@ -7730,6 +7735,15 @@
                         }
                     },
                     {
+                        "name": "address_id",
+                        "in": "query",
+                        "description": "Include the customer delivery address to receive reviewed_address and address_token. Omit for a totals-only quote.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "$ref": "#/components/parameters/X-Currency"
                     }
                 ],
@@ -7745,7 +7759,7 @@
                         }
                     },
                     "422": {
-                        "description": "Empty cart, invalid shipping method or unavailable items"
+                        "description": "Empty cart, invalid address or shipping method, or unavailable items"
                     }
                 },
                 "security": [
@@ -7991,6 +8005,11 @@
                                         "type": "integer",
                                         "example": 4
                                     },
+                                    "expected_address_token": {
+                                        "description": "Pass address_token from the quote. A changed address returns 422. Legacy requests without this field do not check reviewed address contents.",
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                    },
                                     "shipping_method_id": {
                                         "type": "integer",
                                         "example": 1
@@ -8053,7 +8072,7 @@
                         "description": "Unauthenticated"
                     },
                     "422": {
-                        "description": "Unsupported currency, inactive payment method or checkout validation error"
+                        "description": "Unsupported currency, inactive payment method or checkout validation error. Review the address again for errors.expected_address_token or errors.address_id."
                     }
                 },
                 "security": [
@@ -16038,6 +16057,32 @@
             },
             "ReviewedUserSaleOrdersQuote": {
                 "properties": {
+                    "address_token": {
+                        "description": "Only with address_id. Send unchanged as expected_address_token to either checkout endpoint.",
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "reviewed_address": {
+                        "description": "Delivery fields bound to address_token when address_id was supplied.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "address_line": {
+                                "type": "string"
+                            },
+                            "city": {
+                                "type": "string"
+                            },
+                            "country": {
+                                "type": "string"
+                            },
+                            "postal_code": {
+                                "type": "string"
+                            }
+                        },
+                        "type": "object"
+                    },
                     "currency_code": {
                         "type": "string"
                     },

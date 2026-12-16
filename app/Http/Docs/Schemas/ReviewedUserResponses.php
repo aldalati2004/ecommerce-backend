@@ -384,6 +384,14 @@ use OpenApi\Attributes as OA;
     schema: 'ReviewedUserSaleOrdersQuote',
     type: 'object',
     properties: [
+        new OA\Property(property: 'address_token', type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Only with address_id. Send unchanged as expected_address_token to either checkout endpoint.'),
+        new OA\Property(property: 'reviewed_address', type: 'object', description: 'Delivery fields bound to address_token when address_id was supplied.', properties: [
+            new OA\Property(property: 'id', type: 'integer'),
+            new OA\Property(property: 'address_line', type: 'string'),
+            new OA\Property(property: 'city', type: 'string'),
+            new OA\Property(property: 'country', type: 'string'),
+            new OA\Property(property: 'postal_code', type: 'string'),
+        ]),
         new OA\Property(property: 'currency_code', type: 'string'),
         new OA\Property(property: 'exchange_rate', type: 'string'),
         new OA\Property(property: 'shipping', type: 'string'),

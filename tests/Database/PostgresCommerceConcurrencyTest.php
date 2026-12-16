@@ -41,6 +41,34 @@ class PostgresCommerceConcurrencyTest extends TestCase
         });
     }
 
+    public function test_checkout_waits_for_the_address_writer_then_rejects_the_stale_review(): void
+    {
+        $this->auditSeedCurrency();
+        [$variant, $inventory] = $this->auditVariant(stock: 3);
+        $buyer = $this->auditUser();
+        $this->auditCart($buyer, $variant, 2);
+        $checkout = $this->checkoutCall($buyer);
+        $id = $checkout['payload']['address_id'];
+        $quote = $this->asUser($buyer)->getJson('/api/checkout/quote?'.http_build_query($checkout['payload']))->assertOk();
+        $checkout['payload']['expected_address_token'] = $quote->json('address_token');
+        $edit = $this->callFor($buyer, 'PUT', '/api/addressuser/'.$id, ['city' => 'Concurrent edit']);
+        [$updated, $rejected] = $this->coordinateRace(
+            fn (Connection $connection) => $this->assertNotNull($connection->table('addresses')->where('id', $id)->lockForUpdate()->first()),
+            [$edit, $checkout],
+            ordered: true,
+        );
+
+        $this->assertSame(200, $updated['status']);
+        $this->assertSame(422, $rejected['status']);
+        $this->assertArrayHasKey('expected_address_token', $rejected['json']['errors']);
+        $this->assertDatabaseHas('addresses', ['id' => $id, 'city' => 'Concurrent edit']);
+        $this->assertDatabaseCount('sale_orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('invoices', 0);
+        $this->assertDatabaseHas('cart_items', ['product_variant_id' => $variant->id, 'quantity' => 2]);
+        $this->assertSame(3, $inventory->fresh()->quantity);
+    }
+
     public function test_competing_buyers_cannot_oversell_the_last_unit(): void
     {
         $this->auditSeedCurrency();
