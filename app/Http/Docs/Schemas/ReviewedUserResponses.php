@@ -28,6 +28,7 @@ use OpenApi\Attributes as OA;
             property: 'data',
             type: 'object',
             properties: [
+                new OA\Property(property: 'cart_token', type: 'string', nullable: true, pattern: '^[a-f0-9]{64}$', description: 'Opaque review token for these lines and currency. Null for an empty cart or unavailable items. Compare with checkout/quote before confirming.'),
                 new OA\Property(property: 'currency', type: 'string'),
                 new OA\Property(property: 'id', type: 'integer', nullable: true),
                 new OA\Property(property: 'item_count', type: 'integer'),
@@ -385,6 +386,7 @@ use OpenApi\Attributes as OA;
     type: 'object',
     properties: [
         new OA\Property(property: 'address_token', type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Only with address_id. Send unchanged as expected_address_token to either checkout endpoint.'),
+        new OA\Property(property: 'cart_token', type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Binds the priced cart, customer, store, branch, currency, product and variant IDs, SKU, options, units and prices. Must match the displayed cart token. Send as expected_cart_token together with the reviewed total, currency and address.'),
         new OA\Property(property: 'reviewed_address', type: 'object', description: 'Delivery fields bound to address_token when address_id was supplied.', properties: [
             new OA\Property(property: 'id', type: 'integer'),
             new OA\Property(property: 'address_line', type: 'string'),

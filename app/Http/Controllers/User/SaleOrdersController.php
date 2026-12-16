@@ -4,6 +4,7 @@ namespace App\Http\Controllers\User;
 
 use App\Domain\Currency\CurrencyConverter;
 use App\Domain\Orders\CancelOrder;
+use App\Domain\Orders\CheckoutCartReview;
 use App\Domain\Orders\CheckoutTotals;
 use App\Domain\Orders\ManageOrderReturns;
 use App\Domain\Orders\OrderAddressSnapshot;
@@ -44,11 +45,16 @@ class SaleOrdersController extends Controller
             'address_id' => ['sometimes', 'required', 'integer'],
             'shipping_method_id' => ['required', 'integer', StoreContext::exists('shipping_methods')->whereNull('deleted_at')],
         ]);
-        $cart = $request->user()->cart()->with('cartitems.productVariants.product')->first();
+        $cart = $request->user()->cart()->with('cartitems')->first();
+        if ($cart) {
+            CheckoutCartReview::loadCatalog($cart);
+        }
         $this->validateCart($cart);
         $shipping = ShippingMethods::findOrFail($data['shipping_method_id']);
 
-        $quote = $totals->calculate($cart, $shipping, $converter->current());
+        $currency = $converter->current();
+        $quote = $totals->calculate($cart, $shipping, $currency);
+        $quote['cart_token'] = CheckoutCartReview::token($cart, $currency);
         if (isset($data['address_id'])) {
             $address = $request->user()->address()->find($data['address_id']);
             if (! $address) {
@@ -159,6 +165,7 @@ class SaleOrdersController extends Controller
                 properties: [
                     new OA\Property(property: 'address_id', type: 'integer', example: 1),
                     new OA\Property(property: 'expected_address_token', type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Pass address_token from the quote. A changed address returns 422. Legacy requests without this field do not check reviewed address contents.'),
+                    new OA\Property(property: 'expected_cart_token', type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Pass the quote cart_token only if it matches GET /api/Cartuser data.cart_token. A changed cart returns 422 errors.expected_cart_token. Reload the cart and review again. Legacy clients omitting this field have no reviewed-line protection.'),
                     new OA\Property(property: 'shipping_method_id', type: 'integer', example: 1),
                     new OA\Property(property: 'payment_method_id', type: 'integer', example: 1, nullable: true, description: 'Choose an active ID returned by GET /api/paymeth. If omitted, checkout uses PAYMENT_METHOD_ID when configured, or the first active method when no default is configured.'),
                     new OA\Property(property: 'expected_total', type: 'string', example: '42.50', description: 'Send this with expected_currency to reject a total that has changed since GET /api/checkout/quote.'),
@@ -208,6 +215,7 @@ class SaleOrdersController extends Controller
         properties: [
             new OA\Property(property: 'address_id', type: 'integer', example: 4),
             new OA\Property(property: 'expected_address_token', type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Pass address_token from the quote. A changed address returns 422. Legacy requests without this field do not check reviewed address contents.'),
+            new OA\Property(property: 'expected_cart_token', type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Pass the quote cart_token only if it matches GET /api/Cartuser data.cart_token. A changed cart returns 422 errors.expected_cart_token. Reload the cart and review again. Legacy clients omitting this field have no reviewed-line protection.'),
             new OA\Property(property: 'shipping_method_id', type: 'integer', example: 1),
             new OA\Property(property: 'expected_total', type: 'string', example: '150000', description: 'Send this with expected_currency to reject a total that has changed since GET /api/checkout/quote.'),
             new OA\Property(property: 'expected_currency', type: 'string', example: 'SYP'),
@@ -240,7 +248,16 @@ class SaleOrdersController extends Controller
         [$order, $payment] = DB::transaction(function () use ($request, $totals, $converter, $paymentCode) {
             $user = Auth::user();
             /** @var Cart */
-            $cart = Cart::lockForUser($user)?->load('cartitems.productVariants.product');
+            $cart = Cart::lockForUser($user)?->load([
+                'cartitems' => fn ($query) => $query->orderBy('id')->lockForUpdate(),
+            ]);
+            if ($cart) {
+                // Cart additions lock inventory before taking a variant FK lock.
+                $quantities = $cart->cartitems->groupBy('product_variant_id')->map(fn ($items) => $items->sum('quantity'));
+                $stock = inventory::whereIn('product_variant_id', $quantities->keys())->orderBy('product_variant_id')
+                    ->lockForUpdate()->get()->keyBy('product_variant_id');
+                CheckoutCartReview::loadCatalog($cart, lock: true);
+            }
             $this->validateCart($cart);
             $shipping = ShippingMethods::findOrFail(
                 $request->validated('shipping_method_id')
@@ -257,9 +274,12 @@ class SaleOrdersController extends Controller
                 throw ValidationException::withMessages(['expected_address_token' => __('cart.checkout_address_changed')]);
             }
 
-            $quantities = $cart->cartitems->groupBy('product_variant_id')->map(fn ($items) => $items->sum('quantity'));
-            $stock = inventory::whereIn('product_variant_id', $quantities->keys())->orderBy('product_variant_id')
-                ->lockForUpdate()->get()->keyBy('product_variant_id');
+            $currency = $converter->current();
+            $expectedCart = $request->validated('expected_cart_token');
+            if ($expectedCart !== null && ! hash_equals(CheckoutCartReview::token($cart, $currency), $expectedCart)) {
+                throw ValidationException::withMessages(['expected_cart_token' => __('cart.checkout_cart_changed')]);
+            }
+
             foreach ($quantities as $variantId => $quantity) {
                 if (! isset($stock[$variantId])) {
                     throw ValidationException::withMessages([
@@ -274,7 +294,6 @@ class SaleOrdersController extends Controller
                 }
             }
 
-            $currency = $converter->current();
             $amounts = $totals->calculate($cart, $shipping, $currency);
             $currencyCode = $amounts['currency_code'];
             $paymentMethod = $this->resolvePaymentMethod($request, $paymentCode);

@@ -69,6 +69,48 @@ class PostgresCommerceConcurrencyTest extends TestCase
         $this->assertSame(3, $inventory->fresh()->quantity);
     }
 
+    public static function catalogWriters(): array
+    {
+        return [['product_variants'], ['variant_specifications'], ['products']];
+    }
+
+    #[DataProvider('catalogWriters')]
+    public function test_checkout_waits_for_catalog_writer_and_rejects_the_changed_identity(string $table): void
+    {
+        $this->auditSeedCurrency();
+        [$variant, $inventory, $product] = $this->auditVariant(stock: 3);
+        $option = $variant->VariantSpecifications()->create([
+            'specification_id' => \App\Models\Specification::create(['name' => 'Color'])->id, 'value' => 'Blue',
+        ]);
+        $buyer = $this->auditUser();
+        $this->auditCart($buyer, $variant, 2);
+        $checkout = $this->checkoutCall($buyer);
+        $quote = $this->asUser($buyer)->getJson('/api/checkout/quote?'.http_build_query($checkout['payload']))->assertOk();
+        $checkout['payload']['expected_cart_token'] = $quote->json('cart_token');
+        $staff = $this->auditAdmin(['update variantProducts', 'update variantspecification', 'update products']);
+        [$id, $route, $change] = match ($table) {
+            'product_variants' => [$variant->id, 'updateVariant', ['sku' => 'NEW-SKU']],
+            'variant_specifications' => [$option->id, 'Adminvariantspecification', ['value' => 'Red']],
+            'products' => [$product->id, 'Product', ['name' => 'Renamed']],
+        };
+        [$updated, $rejected] = $this->coordinateRace(
+            fn (Connection $db) => $this->assertNotNull($db->table($table)->where('id', $id)->lockForUpdate()->first()),
+            [$this->callFor($staff, 'PUT', "/api/{$route}/{$id}", $change), $checkout],
+            ordered: true,
+        );
+
+        $this->assertSame(200, $updated['status']);
+        $this->assertDatabaseHas($table, ['id' => $id] + $change);
+        $this->assertSame(422, $rejected['status']);
+        $this->assertArrayHasKey('expected_cart_token', $rejected['json']['errors']);
+        $this->assertDatabaseCount('sale_orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('invoices', 0);
+        $this->assertSame(0, OrderNotification::count());
+        $this->assertDatabaseHas('cart_items', ['product_variant_id' => $variant->id, 'quantity' => 2]);
+        $this->assertSame(3, $inventory->fresh()->quantity);
+    }
+
     public function test_competing_buyers_cannot_oversell_the_last_unit(): void
     {
         $this->auditSeedCurrency();

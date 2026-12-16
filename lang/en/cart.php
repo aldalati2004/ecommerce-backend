@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'checkout_cart_changed' => 'Your cart has changed. Review the items and their options again before confirming.',
+    'variant_in_use' => 'This variant is used in a cart, order or inventory. Create a new variant for the other product.',
     'checkout_address_changed' => 'The delivery address has changed since you reviewed your order. Please review the address again before confirming.',
     'checkout_total_changed' => 'The order total changed. Review the new amount before confirming.',
     'issues' => [

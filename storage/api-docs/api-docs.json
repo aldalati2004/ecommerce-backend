@@ -2867,6 +2867,11 @@
                                         "type": "string",
                                         "pattern": "^[a-f0-9]{64}$"
                                     },
+                                    "expected_cart_token": {
+                                        "description": "Pass the quote cart_token only if it matches GET /api/Cartuser data.cart_token. A changed cart returns 422 errors.expected_cart_token. Reload the cart and review again. Legacy clients omitting this field have no reviewed-line protection.",
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                    },
                                     "shipping_method_id": {
                                         "type": "integer",
                                         "example": 1
@@ -4934,6 +4939,7 @@
                             "schema": {
                                 "properties": {
                                     "product_id": {
+                                        "description": "May be repeated unchanged. A different product is rejected with 422 once the variant has cart, order or inventory records in any branch.",
                                         "type": "integer"
                                     },
                                     "sku": {
@@ -8007,6 +8013,11 @@
                                     },
                                     "expected_address_token": {
                                         "description": "Pass address_token from the quote. A changed address returns 422. Legacy requests without this field do not check reviewed address contents.",
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                    },
+                                    "expected_cart_token": {
+                                        "description": "Pass the quote cart_token only if it matches GET /api/Cartuser data.cart_token. A changed cart returns 422 errors.expected_cart_token. Reload the cart and review again. Legacy clients omitting this field have no reviewed-line protection.",
                                         "type": "string",
                                         "pattern": "^[a-f0-9]{64}$"
                                     },
@@ -15060,6 +15071,12 @@
                             "warnings"
                         ],
                         "properties": {
+                            "cart_token": {
+                                "description": "Opaque review token for these lines and currency. Null for an empty cart or unavailable items. Compare with checkout/quote before confirming.",
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{64}$",
+                                "nullable": true
+                            },
                             "currency": {
                                 "type": "string"
                             },
@@ -16059,6 +16076,11 @@
                 "properties": {
                     "address_token": {
                         "description": "Only with address_id. Send unchanged as expected_address_token to either checkout endpoint.",
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "cart_token": {
+                        "description": "Binds the priced cart, customer, store, branch, currency, product and variant IDs, SKU, options, units and prices. Must match the displayed cart token. Send as expected_cart_token together with the reviewed total, currency and address.",
                         "type": "string",
                         "pattern": "^[a-f0-9]{64}$"
                     },
