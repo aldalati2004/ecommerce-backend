@@ -2924,7 +2924,14 @@
                         "description": "Unauthenticated"
                     },
                     "422": {
-                        "description": "Validation or stock error. Review the address again for errors.expected_address_token or errors.address_id."
+                        "description": "Validation or stock error, including a non-positive final total. Review the address again for errors.expected_address_token or errors.address_id.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CheckoutValidation"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -7765,7 +7772,14 @@
                         }
                     },
                     "422": {
-                        "description": "Empty cart, invalid address or shipping method, or unavailable items"
+                        "description": "Empty cart, invalid address or shipping method, unavailable items, or non-positive total after conversion and rounding.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CheckoutValidation"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -8083,7 +8097,14 @@
                         "description": "Unauthenticated"
                     },
                     "422": {
-                        "description": "Unsupported currency, inactive payment method or checkout validation error. Review the address again for errors.expected_address_token or errors.address_id."
+                        "description": "Unsupported currency, inactive payment method or checkout validation error, including a non-positive final total. Review the address again for errors.expected_address_token or errors.address_id.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CheckoutValidation"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -8535,6 +8556,29 @@
                         },
                         "type": "object",
                         "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CheckoutValidation": {
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "errors": {
+                        "properties": {
+                            "total": {
+                                "description": "Returned when the final amount in the payment currency is zero or negative after rounding. Free shipping or free products are allowed if the total is positive.",
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "example": [
+                                    "The order total must be greater than zero. Check your cart and shipping method, then recalculate the total."
+                                ]
+                            }
+                        },
+                        "type": "object"
                     }
                 },
                 "type": "object"

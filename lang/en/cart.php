@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'checkout_non_positive_total' => 'The order total must be greater than zero. Check your cart and shipping method, then recalculate the total.',
     'checkout_cart_changed' => 'Your cart has changed. Review the items and their options again before confirming.',
     'variant_in_use' => 'This variant is used in a cart, order or inventory. Create a new variant for the other product.',
     'checkout_address_changed' => 'The delivery address has changed since you reviewed your order. Please review the address again before confirming.',

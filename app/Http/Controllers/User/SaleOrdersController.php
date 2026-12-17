@@ -38,7 +38,7 @@ class SaleOrdersController extends Controller
     #[OA\Parameter(name: 'address_id', in: 'query', required: false, description: 'Include the customer delivery address to receive reviewed_address and address_token. Omit for a totals-only quote.', schema: new OA\Schema(type: 'integer'))]
     #[OA\Parameter(ref: '#/components/parameters/X-Currency')]
     #[OA\Response(response: 200, description: 'Checkout total and shipping amount as decimal strings', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserSaleOrdersQuote'))]
-    #[OA\Response(response: 422, description: 'Empty cart, invalid address or shipping method, or unavailable items')]
+    #[OA\Response(response: 422, description: 'Empty cart, invalid address or shipping method, unavailable items, or non-positive total after conversion and rounding.', content: new OA\JsonContent(ref: '#/components/schemas/CheckoutValidation'))]
     public function quote(Request $request, CheckoutTotals $totals, CurrencyConverter $converter)
     {
         $data = $request->validate([
@@ -184,7 +184,7 @@ class SaleOrdersController extends Controller
         ]),
     )]
     #[OA\Response(response: 401, description: 'Unauthenticated')]
-    #[OA\Response(response: 422, description: 'Validation or stock error. Review the address again for errors.expected_address_token or errors.address_id.')]
+    #[OA\Response(response: 422, description: 'Validation or stock error, including a non-positive final total. Review the address again for errors.expected_address_token or errors.address_id.', content: new OA\JsonContent(ref: '#/components/schemas/CheckoutValidation'))]
     public function checkout(StoreSaleOrder $request, CheckoutTotals $totals, CurrencyConverter $converter)
     {
         return $this->placeOrder($request, $totals, $converter);
@@ -237,7 +237,7 @@ class SaleOrdersController extends Controller
         ], type: 'object'),
     )]
     #[OA\Response(response: 401, description: 'Unauthenticated')]
-    #[OA\Response(response: 422, description: 'Unsupported currency, inactive payment method or checkout validation error. Review the address again for errors.expected_address_token or errors.address_id.')]
+    #[OA\Response(response: 422, description: 'Unsupported currency, inactive payment method or checkout validation error, including a non-positive final total. Review the address again for errors.expected_address_token or errors.address_id.', content: new OA\JsonContent(ref: '#/components/schemas/CheckoutValidation'))]
     public function checkoutShamCash(StoreSaleOrder $request, CheckoutTotals $totals, CurrencyConverter $converter)
     {
         return $this->placeOrder($request, $totals, $converter, PaymentMethod::SHAM_CASH);
@@ -259,7 +259,7 @@ class SaleOrdersController extends Controller
                 CheckoutCartReview::loadCatalog($cart, lock: true);
             }
             $this->validateCart($cart);
-            $shipping = ShippingMethods::findOrFail(
+            $shipping = ShippingMethods::sharedLock()->findOrFail(
                 $request->validated('shipping_method_id')
             );
             $address = Address::where('user_id', $user->id)->lockForUpdate()->find($request->validated('address_id'));
@@ -275,6 +275,7 @@ class SaleOrdersController extends Controller
             }
 
             $currency = $converter->current();
+            $amounts = $totals->calculate($cart, $shipping, $currency);
             $expectedCart = $request->validated('expected_cart_token');
             if ($expectedCart !== null && ! hash_equals(CheckoutCartReview::token($cart, $currency), $expectedCart)) {
                 throw ValidationException::withMessages(['expected_cart_token' => __('cart.checkout_cart_changed')]);
@@ -294,7 +295,6 @@ class SaleOrdersController extends Controller
                 }
             }
 
-            $amounts = $totals->calculate($cart, $shipping, $currency);
             $currencyCode = $amounts['currency_code'];
             $paymentMethod = $this->resolvePaymentMethod($request, $paymentCode);
             $isShamCash = $paymentMethod->code === PaymentMethod::SHAM_CASH;
