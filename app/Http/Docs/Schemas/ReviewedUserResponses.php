@@ -52,7 +52,7 @@ use OpenApi\Attributes as OA;
                                 ),
                             ),
                             new OA\Property(property: 'line_total', ref: '#/components/schemas/ReviewedLineTotal'),
-                            new OA\Property(property: 'max_quantity', type: 'integer', nullable: true),
+                            new OA\Property(property: 'max_quantity', description: 'Current branch stock for the whole line, including units already in the cart. Null if unavailable.', type: 'integer', minimum: 0, nullable: true),
                             new OA\Property(
                                 property: 'product',
                                 type: 'object',

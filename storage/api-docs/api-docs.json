@@ -7237,11 +7237,14 @@
                     "User - Cart"
                 ],
                 "summary": "Add item to cart",
-                "description": "Add a product variant to the cart.",
+                "description": "Add units up to current branch stock minus units in this cart. Send expected_unit_price and expected_currency together to check the displayed price against the locked server price after conversion and rounding. Optionally send expected_cart_quantity to reject stale or repeated additions. Legacy requests omitting the checks still enforce stock and use server prices. Adding does not reserve price or inventory.",
                 "operationId": "65ff0f0a330ef223cfa5651bf527f004",
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/x-locale"
+                    },
+                    {
+                        "$ref": "#/components/parameters/X-Currency"
                     }
                 ],
                 "requestBody": {
@@ -7260,6 +7263,24 @@
                                     "quantity": {
                                         "type": "integer",
                                         "example": 2
+                                    },
+                                    "expected_unit_price": {
+                                        "description": "Displayed unit amount, without grouping or currency.",
+                                        "type": "string",
+                                        "pattern": "^\\d{1,20}(?:\\.\\d{1,4})?$",
+                                        "example": "12.50"
+                                    },
+                                    "expected_currency": {
+                                        "description": "Displayed currency matching X-Currency.",
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3}$",
+                                        "example": "USD"
+                                    },
+                                    "expected_cart_quantity": {
+                                        "description": "Previous quantity of this variant in the current branch cart, zero for a new line.",
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "example": 0
                                     }
                                 },
                                 "type": "object"
@@ -7289,7 +7310,7 @@
                         }
                     },
                     "422": {
-                        "description": "Validation or stock error"
+                        "description": "Validation or stock error. On price/currency mismatch errors.expected_unit_price is returned, on stale cart quantity errors.expected_cart_quantity. Nothing is added. Refresh before retrying."
                     }
                 },
                 "security": [
@@ -15163,7 +15184,9 @@
                                             "$ref": "#/components/schemas/ReviewedLineTotal"
                                         },
                                         "max_quantity": {
+                                            "description": "Current branch stock for the whole line, including units already in the cart. Null if unavailable.",
                                             "type": "integer",
+                                            "minimum": 0,
                                             "nullable": true
                                         },
                                         "product": {

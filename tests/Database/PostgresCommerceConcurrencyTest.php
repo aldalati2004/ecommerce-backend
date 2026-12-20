@@ -228,6 +228,41 @@ class PostgresCommerceConcurrencyTest extends TestCase
         $this->assertSame($remaining, $cart->cartitems()->pluck('quantity', 'product_variant_id')->all());
     }
 
+    public function test_add_waits_for_price_writer_and_rolls_back_the_stale_addition(): void
+    {
+        $this->auditSeedCurrency();
+        [$variant, $stock] = $this->auditVariant(stock: 20);
+        $buyer = $this->auditUser();
+        $staff = $this->auditAdmin(['update variantProducts']);
+        $add = $this->callFor($buyer, 'POST', '/api/Cartuser', [
+            'product_variant_id' => $variant->id, 'quantity' => 13,
+            'expected_currency' => 'USD', 'expected_unit_price' => '50.00',
+        ]);
+        [$updated, $rejected] = $this->coordinateRace(
+            fn (Connection $db) => $this->assertNotNull($db->table('product_variants')->where('id', $variant->id)->lockForUpdate()->first()),
+            [$this->callFor($staff, 'PUT', "/api/updateVariant/{$variant->id}", ['price' => '55.00']), $add],
+            ordered: true,
+        );
+        $this->assertSame(200, $updated['status']);
+        $this->assertSame(422, $rejected['status']);
+        $this->assertArrayHasKey('expected_unit_price', $rejected['json']['errors']);
+        $this->assertDatabaseEmpty('cart_items');
+        $this->assertDatabaseEmpty('carts');
+        $this->assertSame(20, $stock->fresh()->quantity);
+    }
+
+    public function test_concurrent_replay_of_the_same_cart_quantity_only_adds_once(): void
+    {
+        $this->auditSeedCurrency();
+        [$variant, $inventory] = $this->auditVariant(stock: 20);
+        $call = $this->callFor($this->auditUser(), 'POST', '/api/Cartuser', [
+            'product_variant_id' => $variant->id, 'quantity' => 9, 'expected_cart_quantity' => 0,
+            'expected_currency' => 'USD', 'expected_unit_price' => '50.00',
+        ]);
+        $this->assertStatuses([201, 422], $this->race('inventories', [$inventory->id], $call, $call));
+        $this->assertSame(9, Cart::sole()->cartitems()->sole()->quantity);
+    }
+
     public function test_concurrent_first_add_creates_one_cart_and_preserves_both_additions(): void
     {
         $buyer = $this->auditUser();
