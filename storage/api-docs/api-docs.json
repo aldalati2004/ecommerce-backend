@@ -6776,6 +6776,14 @@
                                     "transfer_reference": {
                                         "type": "string",
                                         "example": "DEMO-301"
+                                    },
+                                    "expected_transfer_reference": {
+                                        "description": "Send null for a first submission or the reference displayed when editing began for a correction. Comparison is case-insensitive. Legacy clients omitting this field retain existing eligibility and duplicate checks without stale-reference detection.",
+                                        "type": "string",
+                                        "maxLength": 100,
+                                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+                                        "example": null,
+                                        "nullable": true
                                     }
                                 },
                                 "type": "object"
@@ -6796,6 +6804,24 @@
                     },
                     "404": {
                         "description": "Sham Cash order not found for this customer"
+                    },
+                    "409": {
+                        "description": "The expected reference no longer matches or the payment can no longer be edited. Reload the Sham Cash status and review it before manual resubmission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
                     },
                     "422": {
                         "description": "Order cannot accept a reference, or the reference is already used by another order"

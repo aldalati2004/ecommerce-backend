@@ -396,6 +396,68 @@ class PostgresCommerceConcurrencyTest extends TestCase
         $this->assertSame(1, OrderNotification::where('type', 'payment_confirmed')->count());
     }
 
+    public static function referenceEdits(): array
+    {
+        return ['first submissions' => [null], 'corrections' => ['ORIGINAL']];
+    }
+
+    #[DataProvider('referenceEdits')]
+    public function test_only_one_guarded_sham_cash_submission_wins(?string $previous): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $this->auditUser()->assignRole('super_admin');
+        $buyer = $this->auditUser();
+        $order = $this->auditShamCashOrder($buyer, $previous);
+        $submit = fn (string $reference) => $this->callFor($buyer, 'POST', "/api/my-orders/{$order->id}/sham-cash/reference", [
+            'transfer_reference' => $reference, 'expected_transfer_reference' => $previous,
+        ]);
+        $responses = $this->race('sale_orders', [$order->id], $submit('TAB-A'), $submit('TAB-B'));
+
+        $this->assertStatuses([200, 409], $responses);
+        $winner = $responses[0]['status'] === 200 ? 'TAB-A' : 'TAB-B';
+        $payment = $order->payment->fresh();
+        $this->assertSame($winner, $payment->transfer_reference);
+        $this->assertSame('awaiting_verification', $payment->shamCashStatus());
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame(1, OrderNotification::where('type', 'transfer_submitted')->count());
+        $this->assertSame(1, OrderNotification::where('type', 'transfer_to_review')->count());
+        $this->assertDatabaseEmpty('invoices');
+    }
+
+    public static function referenceConfirmationOrder(): array
+    {
+        return ['staff first' => [true], 'customer first' => [false]];
+    }
+
+    #[DataProvider('referenceConfirmationOrder')]
+    public function test_sham_cash_correction_and_staff_confirmation_are_serialized(bool $staffFirst): void
+    {
+        $buyer = $this->auditUser();
+        $order = $this->auditShamCashOrder($buyer, 'CURRENT');
+        $edit = $this->callFor($buyer, 'POST', "/api/my-orders/{$order->id}/sham-cash/reference", [
+            'transfer_reference' => 'CORRECTED', 'expected_transfer_reference' => 'CURRENT',
+        ]);
+        $confirm = $this->callFor($this->auditAdmin(['confirm payment']), 'PATCH', "/api/payments/{$order->payment->id}/confirm", [
+            'transfer_reference' => 'CURRENT', 'amount' => '110.00', 'currency_code' => 'USD',
+        ]);
+        [$winner, $rejected] = $this->coordinateRace(
+            fn (Connection $db) => $this->assertNotNull($db->table('sale_orders')->where('id', $order->id)->lockForUpdate()->first()),
+            $staffFirst ? [$confirm, $edit] : [$edit, $confirm],
+            ordered: true,
+        );
+
+        $this->assertSame(200, $winner['status']);
+        $this->assertSame($staffFirst ? 409 : 422, $rejected['status']);
+        $payment = $order->payment->fresh();
+        $this->assertSame($staffFirst ? 'CURRENT' : 'CORRECTED', $payment->transfer_reference);
+        $this->assertSame($staffFirst ? 'paid' : 'pending', $payment->status);
+        $this->assertSame($payment->status, $order->fresh()->status);
+        $this->assertSame($staffFirst ? 1 : 0, $payment->shamCashReviews()->count());
+        $this->assertSame($staffFirst ? 1 : 0, OrderNotification::where('type', 'payment_confirmed')->count());
+        $this->assertSame($staffFirst ? 0 : 1, OrderNotification::where('type', 'transfer_submitted')->count());
+        $this->assertDatabaseCount('invoices', $staffFirst ? 1 : 0);
+    }
+
     public function test_sham_cash_reference_can_settle_only_one_order_concurrently(): void
     {
         $staff = $this->auditAdmin(['confirm payment']);

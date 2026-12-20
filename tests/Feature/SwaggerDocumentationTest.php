@@ -94,6 +94,10 @@ class SwaggerDocumentationTest extends TestCase
         $submit = $paths['/api/my-orders/{order}/sham-cash/reference']['post'];
         $this->assertSame('submitShamCashReference', $submit['operationId']);
         $this->assertContains('Sham-Cash', $submit['tags']);
+        $reference = $submit['requestBody']['content']['application/json']['schema'];
+        $this->assertSame(['transfer_reference'], $reference['required']);
+        $this->assertTrue($reference['properties']['expected_transfer_reference']['nullable']);
+        $this->assertArrayHasKey(409, $submit['responses']);
         $approval = $confirm['requestBody']['content']['application/json'];
         $this->assertSame(['amount', 'currency_code'], $approval['schema']['required']);
         $this->assertArrayHasKey('transfer_reference', $approval['examples']['sham_cash']['value']);
