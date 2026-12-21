@@ -8,6 +8,7 @@ use App\Models\OrderNotification;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\SaleOrders;
+use App\Models\Specification;
 use App\Models\Store;
 use App\Models\User;
 use Closure;
@@ -80,7 +81,7 @@ class PostgresCommerceConcurrencyTest extends TestCase
         $this->auditSeedCurrency();
         [$variant, $inventory, $product] = $this->auditVariant(stock: 3);
         $option = $variant->VariantSpecifications()->create([
-            'specification_id' => \App\Models\Specification::create(['name' => 'Color'])->id, 'value' => 'Blue',
+            'specification_id' => Specification::create(['name' => 'Color'])->id, 'value' => 'Blue',
         ]);
         $buyer = $this->auditUser();
         $this->auditCart($buyer, $variant, 2);
