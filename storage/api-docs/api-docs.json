@@ -2862,6 +2862,16 @@
                                         "type": "integer",
                                         "example": 1
                                     },
+                                    "expected_address_token": {
+                                        "description": "Pass address_token from the quote. A changed address returns 422. Legacy requests without this field do not check reviewed address contents.",
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                    },
+                                    "expected_cart_token": {
+                                        "description": "Pass the quote cart_token only if it matches GET /api/Cartuser data.cart_token. A changed cart returns 422 errors.expected_cart_token. Reload the cart and review again. Legacy clients omitting this field have no reviewed-line protection.",
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                    },
                                     "shipping_method_id": {
                                         "type": "integer",
                                         "example": 1
@@ -2914,7 +2924,14 @@
                         "description": "Unauthenticated"
                     },
                     "422": {
-                        "description": "Validation or stock error"
+                        "description": "Validation or stock error, including a non-positive final total. Review the address again for errors.expected_address_token or errors.address_id.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CheckoutValidation"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -4929,6 +4946,7 @@
                             "schema": {
                                 "properties": {
                                     "product_id": {
+                                        "description": "May be repeated unchanged. A different product is rejected with 422 once the variant has cart, order or inventory records in any branch.",
                                         "type": "integer"
                                     },
                                     "sku": {
@@ -6758,6 +6776,14 @@
                                     "transfer_reference": {
                                         "type": "string",
                                         "example": "DEMO-301"
+                                    },
+                                    "expected_transfer_reference": {
+                                        "description": "Send null for a first submission or the reference displayed when editing began for a correction. Comparison is case-insensitive. Legacy clients omitting this field retain existing eligibility and duplicate checks without stale-reference detection.",
+                                        "type": "string",
+                                        "maxLength": 100,
+                                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+                                        "example": null,
+                                        "nullable": true
                                     }
                                 },
                                 "type": "object"
@@ -6778,6 +6804,24 @@
                     },
                     "404": {
                         "description": "Sham Cash order not found for this customer"
+                    },
+                    "409": {
+                        "description": "The expected reference no longer matches or the payment can no longer be edited. Reload the Sham Cash status and review it before manual resubmission.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
                     },
                     "422": {
                         "description": "Order cannot accept a reference, or the reference is already used by another order"
@@ -7219,11 +7263,14 @@
                     "User - Cart"
                 ],
                 "summary": "Add item to cart",
-                "description": "Add a product variant to the cart.",
+                "description": "Add units up to current branch stock minus units in this cart. Send expected_unit_price and expected_currency together to check the displayed price against the locked server price after conversion and rounding. Optionally send expected_cart_quantity to reject stale or repeated additions. Legacy requests omitting the checks still enforce stock and use server prices. Adding does not reserve price or inventory.",
                 "operationId": "65ff0f0a330ef223cfa5651bf527f004",
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/x-locale"
+                    },
+                    {
+                        "$ref": "#/components/parameters/X-Currency"
                     }
                 ],
                 "requestBody": {
@@ -7242,6 +7289,24 @@
                                     "quantity": {
                                         "type": "integer",
                                         "example": 2
+                                    },
+                                    "expected_unit_price": {
+                                        "description": "Displayed unit amount, without grouping or currency.",
+                                        "type": "string",
+                                        "pattern": "^\\d{1,20}(?:\\.\\d{1,4})?$",
+                                        "example": "12.50"
+                                    },
+                                    "expected_currency": {
+                                        "description": "Displayed currency matching X-Currency.",
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3}$",
+                                        "example": "USD"
+                                    },
+                                    "expected_cart_quantity": {
+                                        "description": "Previous quantity of this variant in the current branch cart, zero for a new line.",
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "example": 0
                                     }
                                 },
                                 "type": "object"
@@ -7271,7 +7336,7 @@
                         }
                     },
                     "422": {
-                        "description": "Validation or stock error"
+                        "description": "Validation or stock error. On price/currency mismatch errors.expected_unit_price is returned, on stale cart quantity errors.expected_cart_quantity. Nothing is added. Refresh before retrying."
                     }
                 },
                 "security": [
@@ -7730,6 +7795,15 @@
                         }
                     },
                     {
+                        "name": "address_id",
+                        "in": "query",
+                        "description": "Include the customer delivery address to receive reviewed_address and address_token. Omit for a totals-only quote.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
                         "$ref": "#/components/parameters/X-Currency"
                     }
                 ],
@@ -7745,7 +7819,14 @@
                         }
                     },
                     "422": {
-                        "description": "Empty cart, invalid shipping method or unavailable items"
+                        "description": "Empty cart, invalid address or shipping method, unavailable items, or non-positive total after conversion and rounding.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CheckoutValidation"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -7991,6 +8072,16 @@
                                         "type": "integer",
                                         "example": 4
                                     },
+                                    "expected_address_token": {
+                                        "description": "Pass address_token from the quote. A changed address returns 422. Legacy requests without this field do not check reviewed address contents.",
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                    },
+                                    "expected_cart_token": {
+                                        "description": "Pass the quote cart_token only if it matches GET /api/Cartuser data.cart_token. A changed cart returns 422 errors.expected_cart_token. Reload the cart and review again. Legacy clients omitting this field have no reviewed-line protection.",
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                    },
                                     "shipping_method_id": {
                                         "type": "integer",
                                         "example": 1
@@ -8053,7 +8144,14 @@
                         "description": "Unauthenticated"
                     },
                     "422": {
-                        "description": "Unsupported currency, inactive payment method or checkout validation error"
+                        "description": "Unsupported currency, inactive payment method or checkout validation error, including a non-positive final total. Review the address again for errors.expected_address_token or errors.address_id.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CheckoutValidation"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -8505,6 +8603,29 @@
                         },
                         "type": "object",
                         "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CheckoutValidation": {
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "errors": {
+                        "properties": {
+                            "total": {
+                                "description": "Returned when the final amount in the payment currency is zero or negative after rounding. Free shipping or free products are allowed if the total is positive.",
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "example": [
+                                    "The order total must be greater than zero. Check your cart and shipping method, then recalculate the total."
+                                ]
+                            }
+                        },
+                        "type": "object"
                     }
                 },
                 "type": "object"
@@ -15041,6 +15162,12 @@
                             "warnings"
                         ],
                         "properties": {
+                            "cart_token": {
+                                "description": "Opaque review token for these lines and currency. Null for an empty cart or unavailable items. Compare with checkout/quote before confirming.",
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{64}$",
+                                "nullable": true
+                            },
                             "currency": {
                                 "type": "string"
                             },
@@ -15083,7 +15210,9 @@
                                             "$ref": "#/components/schemas/ReviewedLineTotal"
                                         },
                                         "max_quantity": {
+                                            "description": "Current branch stock for the whole line, including units already in the cart. Null if unavailable.",
                                             "type": "integer",
+                                            "minimum": 0,
                                             "nullable": true
                                         },
                                         "product": {
@@ -16038,6 +16167,37 @@
             },
             "ReviewedUserSaleOrdersQuote": {
                 "properties": {
+                    "address_token": {
+                        "description": "Only with address_id. Send unchanged as expected_address_token to either checkout endpoint.",
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "cart_token": {
+                        "description": "Binds the priced cart, customer, store, branch, currency, product and variant IDs, SKU, options, units and prices. Must match the displayed cart token. Send as expected_cart_token together with the reviewed total, currency and address.",
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "reviewed_address": {
+                        "description": "Delivery fields bound to address_token when address_id was supplied.",
+                        "properties": {
+                            "id": {
+                                "type": "integer"
+                            },
+                            "address_line": {
+                                "type": "string"
+                            },
+                            "city": {
+                                "type": "string"
+                            },
+                            "country": {
+                                "type": "string"
+                            },
+                            "postal_code": {
+                                "type": "string"
+                            }
+                        },
+                        "type": "object"
+                    },
                     "currency_code": {
                         "type": "string"
                     },

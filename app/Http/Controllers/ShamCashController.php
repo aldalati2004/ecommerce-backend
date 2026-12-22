@@ -121,29 +121,49 @@ class ShamCashController extends Controller
         security: [['Bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['transfer_reference'],
-            properties: [new OA\Property(property: 'transfer_reference', type: 'string', example: 'DEMO-301')],
+            properties: [
+                new OA\Property(property: 'transfer_reference', type: 'string', example: 'DEMO-301'),
+                new OA\Property(
+                    property: 'expected_transfer_reference',
+                    description: 'Send null for a first submission or the reference displayed when editing began for a correction. Comparison is case-insensitive. Legacy clients omitting this field retain existing eligibility and duplicate checks without stale-reference detection.',
+                    type: 'string', maxLength: 100, pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$', nullable: true, example: null,
+                ),
+            ],
         )),
         tags: ['Sham-Cash', 'User - Payments'],
     )]
     #[OA\Parameter(name: 'order', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))]
     #[OA\Response(response: 200, description: 'Awaiting verification', content: new OA\JsonContent(ref: '#/components/schemas/ShamCashPayment'))]
     #[OA\Response(response: 404, description: 'Sham Cash order not found for this customer')]
+    #[OA\Response(response: 409, description: 'The expected reference no longer matches or the payment can no longer be edited. Reload the Sham Cash status and review it before manual resubmission.', content: new OA\JsonContent(
+        required: ['message'],
+        properties: [new OA\Property(property: 'message', type: 'string')],
+    ))]
     #[OA\Response(response: 422, description: 'Order cannot accept a reference, or the reference is already used by another order')]
     public function submitReference(Request $request, int $order, OrderNotifications $notifications)
     {
         $validated = $request->validate([
             'transfer_reference' => ['required', 'string', 'max:100', 'regex:/\A[A-Za-z0-9][A-Za-z0-9_-]*\z/'],
+            'expected_transfer_reference' => ['sometimes', 'nullable', 'string', 'max:100', 'regex:/\A[A-Za-z0-9][A-Za-z0-9_-]*\z/'],
         ]);
         $reference = strtoupper($validated['transfer_reference']);
+        // Explicit null requires an empty reference. Only omission selects legacy behavior.
+        $guarded = array_key_exists('expected_transfer_reference', $validated);
+        $expected = isset($validated['expected_transfer_reference']) ? strtoupper($validated['expected_transfer_reference']) : null;
 
         try {
-            $payment = DB::transaction(function () use ($request, $order, $reference, $notifications) {
+            $payment = DB::transaction(function () use ($request, $order, $reference, $guarded, $expected, $notifications) {
                 $saleOrder = $this->ownedOrder($request, $order, lock: true);
                 $payment = $saleOrder->shamCashPayment(lock: true);
                 ShamCashCurrency::validate($payment->currency_code);
 
-                if ($saleOrder->status !== 'pending' || ! $payment->merchant_reference
-                    || ! in_array($payment->status, ['pending', 'failed'], true)) {
+                $open = $saleOrder->status === 'pending' && $payment->merchant_reference
+                    && in_array($payment->status, ['pending', 'failed'], true);
+                if ($guarded && (! $open || $payment->transfer_reference !== $expected || $payment->shamCashIssue())) {
+                    abort(409, __('payment.sham_cash_reference_conflict'));
+                }
+
+                if (! $open) {
                     throw ValidationException::withMessages(['transfer_reference' => 'This order cannot accept a transfer reference.']);
                 }
 

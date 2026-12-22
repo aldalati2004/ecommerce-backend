@@ -35,10 +35,7 @@ class CartItemResource extends JsonResource
         if ($variant && $product && $product->is_active) {
             $inStock = $stock > 0;
             $lowStock = $inStock && $stock <= (int) config('cart.low_stock_threshold');
-            $maxQuantity = min(
-                $stock,
-                (int) config('cart.max_quantity_per_item')
-            );
+            $maxQuantity = max(0, $stock);
         }
 
         return [

@@ -8,6 +8,7 @@ use App\Models\OrderNotification;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\SaleOrders;
+use App\Models\Specification;
 use App\Models\Store;
 use App\Models\User;
 use Closure;
@@ -39,6 +40,76 @@ class PostgresCommerceConcurrencyTest extends TestCase
             $this->artisan('db:wipe', ['--database' => 'pgsql', '--force' => true])->assertSuccessful();
             RefreshDatabaseState::$migrated = false;
         });
+    }
+
+    public function test_checkout_waits_for_the_address_writer_then_rejects_the_stale_review(): void
+    {
+        $this->auditSeedCurrency();
+        [$variant, $inventory] = $this->auditVariant(stock: 3);
+        $buyer = $this->auditUser();
+        $this->auditCart($buyer, $variant, 2);
+        $checkout = $this->checkoutCall($buyer);
+        $id = $checkout['payload']['address_id'];
+        $quote = $this->asUser($buyer)->getJson('/api/checkout/quote?'.http_build_query($checkout['payload']))->assertOk();
+        $checkout['payload']['expected_address_token'] = $quote->json('address_token');
+        $edit = $this->callFor($buyer, 'PUT', '/api/addressuser/'.$id, ['city' => 'Concurrent edit']);
+        [$updated, $rejected] = $this->coordinateRace(
+            fn (Connection $connection) => $this->assertNotNull($connection->table('addresses')->where('id', $id)->lockForUpdate()->first()),
+            [$edit, $checkout],
+            ordered: true,
+        );
+
+        $this->assertSame(200, $updated['status']);
+        $this->assertSame(422, $rejected['status']);
+        $this->assertArrayHasKey('expected_address_token', $rejected['json']['errors']);
+        $this->assertDatabaseHas('addresses', ['id' => $id, 'city' => 'Concurrent edit']);
+        $this->assertDatabaseCount('sale_orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('invoices', 0);
+        $this->assertDatabaseHas('cart_items', ['product_variant_id' => $variant->id, 'quantity' => 2]);
+        $this->assertSame(3, $inventory->fresh()->quantity);
+    }
+
+    public static function catalogWriters(): array
+    {
+        return [['product_variants'], ['variant_specifications'], ['products']];
+    }
+
+    #[DataProvider('catalogWriters')]
+    public function test_checkout_waits_for_catalog_writer_and_rejects_the_changed_identity(string $table): void
+    {
+        $this->auditSeedCurrency();
+        [$variant, $inventory, $product] = $this->auditVariant(stock: 3);
+        $option = $variant->VariantSpecifications()->create([
+            'specification_id' => Specification::create(['name' => 'Color'])->id, 'value' => 'Blue',
+        ]);
+        $buyer = $this->auditUser();
+        $this->auditCart($buyer, $variant, 2);
+        $checkout = $this->checkoutCall($buyer);
+        $quote = $this->asUser($buyer)->getJson('/api/checkout/quote?'.http_build_query($checkout['payload']))->assertOk();
+        $checkout['payload']['expected_cart_token'] = $quote->json('cart_token');
+        $staff = $this->auditAdmin(['update variantProducts', 'update variantspecification', 'update products']);
+        [$id, $route, $change] = match ($table) {
+            'product_variants' => [$variant->id, 'updateVariant', ['sku' => 'NEW-SKU']],
+            'variant_specifications' => [$option->id, 'Adminvariantspecification', ['value' => 'Red']],
+            'products' => [$product->id, 'Product', ['name' => 'Renamed']],
+        };
+        [$updated, $rejected] = $this->coordinateRace(
+            fn (Connection $db) => $this->assertNotNull($db->table($table)->where('id', $id)->lockForUpdate()->first()),
+            [$this->callFor($staff, 'PUT', "/api/{$route}/{$id}", $change), $checkout],
+            ordered: true,
+        );
+
+        $this->assertSame(200, $updated['status']);
+        $this->assertDatabaseHas($table, ['id' => $id] + $change);
+        $this->assertSame(422, $rejected['status']);
+        $this->assertArrayHasKey('expected_cart_token', $rejected['json']['errors']);
+        $this->assertDatabaseCount('sale_orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('invoices', 0);
+        $this->assertSame(0, OrderNotification::count());
+        $this->assertDatabaseHas('cart_items', ['product_variant_id' => $variant->id, 'quantity' => 2]);
+        $this->assertSame(3, $inventory->fresh()->quantity);
     }
 
     public function test_competing_buyers_cannot_oversell_the_last_unit(): void
@@ -156,6 +227,41 @@ class PostgresCommerceConcurrencyTest extends TestCase
             default => [],
         };
         $this->assertSame($remaining, $cart->cartitems()->pluck('quantity', 'product_variant_id')->all());
+    }
+
+    public function test_add_waits_for_price_writer_and_rolls_back_the_stale_addition(): void
+    {
+        $this->auditSeedCurrency();
+        [$variant, $stock] = $this->auditVariant(stock: 20);
+        $buyer = $this->auditUser();
+        $staff = $this->auditAdmin(['update variantProducts']);
+        $add = $this->callFor($buyer, 'POST', '/api/Cartuser', [
+            'product_variant_id' => $variant->id, 'quantity' => 13,
+            'expected_currency' => 'USD', 'expected_unit_price' => '50.00',
+        ]);
+        [$updated, $rejected] = $this->coordinateRace(
+            fn (Connection $db) => $this->assertNotNull($db->table('product_variants')->where('id', $variant->id)->lockForUpdate()->first()),
+            [$this->callFor($staff, 'PUT', "/api/updateVariant/{$variant->id}", ['price' => '55.00']), $add],
+            ordered: true,
+        );
+        $this->assertSame(200, $updated['status']);
+        $this->assertSame(422, $rejected['status']);
+        $this->assertArrayHasKey('expected_unit_price', $rejected['json']['errors']);
+        $this->assertDatabaseEmpty('cart_items');
+        $this->assertDatabaseEmpty('carts');
+        $this->assertSame(20, $stock->fresh()->quantity);
+    }
+
+    public function test_concurrent_replay_of_the_same_cart_quantity_only_adds_once(): void
+    {
+        $this->auditSeedCurrency();
+        [$variant, $inventory] = $this->auditVariant(stock: 20);
+        $call = $this->callFor($this->auditUser(), 'POST', '/api/Cartuser', [
+            'product_variant_id' => $variant->id, 'quantity' => 9, 'expected_cart_quantity' => 0,
+            'expected_currency' => 'USD', 'expected_unit_price' => '50.00',
+        ]);
+        $this->assertStatuses([201, 422], $this->race('inventories', [$inventory->id], $call, $call));
+        $this->assertSame(9, Cart::sole()->cartitems()->sole()->quantity);
     }
 
     public function test_concurrent_first_add_creates_one_cart_and_preserves_both_additions(): void
@@ -289,6 +395,68 @@ class PostgresCommerceConcurrencyTest extends TestCase
         $this->assertSame('paid', $order->fresh()->status);
         $this->assertSame('paid', $order->payment()->sole()->status);
         $this->assertSame(1, OrderNotification::where('type', 'payment_confirmed')->count());
+    }
+
+    public static function referenceEdits(): array
+    {
+        return ['first submissions' => [null], 'corrections' => ['ORIGINAL']];
+    }
+
+    #[DataProvider('referenceEdits')]
+    public function test_only_one_guarded_sham_cash_submission_wins(?string $previous): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $this->auditUser()->assignRole('super_admin');
+        $buyer = $this->auditUser();
+        $order = $this->auditShamCashOrder($buyer, $previous);
+        $submit = fn (string $reference) => $this->callFor($buyer, 'POST', "/api/my-orders/{$order->id}/sham-cash/reference", [
+            'transfer_reference' => $reference, 'expected_transfer_reference' => $previous,
+        ]);
+        $responses = $this->race('sale_orders', [$order->id], $submit('TAB-A'), $submit('TAB-B'));
+
+        $this->assertStatuses([200, 409], $responses);
+        $winner = $responses[0]['status'] === 200 ? 'TAB-A' : 'TAB-B';
+        $payment = $order->payment->fresh();
+        $this->assertSame($winner, $payment->transfer_reference);
+        $this->assertSame('awaiting_verification', $payment->shamCashStatus());
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame(1, OrderNotification::where('type', 'transfer_submitted')->count());
+        $this->assertSame(1, OrderNotification::where('type', 'transfer_to_review')->count());
+        $this->assertDatabaseEmpty('invoices');
+    }
+
+    public static function referenceConfirmationOrder(): array
+    {
+        return ['staff first' => [true], 'customer first' => [false]];
+    }
+
+    #[DataProvider('referenceConfirmationOrder')]
+    public function test_sham_cash_correction_and_staff_confirmation_are_serialized(bool $staffFirst): void
+    {
+        $buyer = $this->auditUser();
+        $order = $this->auditShamCashOrder($buyer, 'CURRENT');
+        $edit = $this->callFor($buyer, 'POST', "/api/my-orders/{$order->id}/sham-cash/reference", [
+            'transfer_reference' => 'CORRECTED', 'expected_transfer_reference' => 'CURRENT',
+        ]);
+        $confirm = $this->callFor($this->auditAdmin(['confirm payment']), 'PATCH', "/api/payments/{$order->payment->id}/confirm", [
+            'transfer_reference' => 'CURRENT', 'amount' => '110.00', 'currency_code' => 'USD',
+        ]);
+        [$winner, $rejected] = $this->coordinateRace(
+            fn (Connection $db) => $this->assertNotNull($db->table('sale_orders')->where('id', $order->id)->lockForUpdate()->first()),
+            $staffFirst ? [$confirm, $edit] : [$edit, $confirm],
+            ordered: true,
+        );
+
+        $this->assertSame(200, $winner['status']);
+        $this->assertSame($staffFirst ? 409 : 422, $rejected['status']);
+        $payment = $order->payment->fresh();
+        $this->assertSame($staffFirst ? 'CURRENT' : 'CORRECTED', $payment->transfer_reference);
+        $this->assertSame($staffFirst ? 'paid' : 'pending', $payment->status);
+        $this->assertSame($payment->status, $order->fresh()->status);
+        $this->assertSame($staffFirst ? 1 : 0, $payment->shamCashReviews()->count());
+        $this->assertSame($staffFirst ? 1 : 0, OrderNotification::where('type', 'payment_confirmed')->count());
+        $this->assertSame($staffFirst ? 0 : 1, OrderNotification::where('type', 'transfer_submitted')->count());
+        $this->assertDatabaseCount('invoices', $staffFirst ? 1 : 0);
     }
 
     public function test_sham_cash_reference_can_settle_only_one_order_concurrently(): void

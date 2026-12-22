@@ -7,6 +7,9 @@ use App\Http\Requests\Variant\StoreVariantRequest;
 use App\Http\Requests\Variant\UpdateVariantRequest;
 use App\Http\Resources\Public\ProductVariantResource;
 use App\Models\productVariant;
+use App\Models\SaleOrderItem;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use OpenApi\Attributes as OA;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -117,7 +120,7 @@ class productVariantsController extends Controller
             mediaType: 'application/json',
             schema: new OA\Schema(
                 properties: [
-                    new OA\Property(property: 'product_id', type: 'integer'),
+                    new OA\Property(property: 'product_id', type: 'integer', description: 'May be repeated unchanged. A different product is rejected with 422 once the variant has cart, order or inventory records in any branch.'),
                     new OA\Property(property: 'sku', type: 'string'),
                     new OA\Property(property: 'price', type: 'number'),
                 ]
@@ -129,10 +132,21 @@ class productVariantsController extends Controller
     #[OA\Response(response: 422, description: 'Validation error')]
     public function update(UpdateVariantRequest $request, int $id)
     {
-        $variant = productVariant::findOrFail($id);
         $validated = $request->validated();
-        $variant->update($validated);
-        $variant->load('product');
+        $variant = DB::transaction(function () use ($id, $validated) {
+            $variant = productVariant::lockForUpdate()->findOrFail($id);
+            if (isset($validated['product_id']) && (int) $validated['product_id'] !== (int) $variant->product_id) {
+                // Variants are store-wide. Stock in any branch makes this link permanent.
+                if ($variant->cartItems()->exists()
+                    || SaleOrderItem::where('product_variant_id', $variant->id)->exists()
+                    || $variant->inventory()->withoutGlobalScope('branch')->exists()) {
+                    throw ValidationException::withMessages(['product_id' => __('cart.variant_in_use')]);
+                }
+            }
+            $variant->update($validated);
+
+            return $variant->load('product');
+        });
 
         return response()->json(['message' => 'update variant successfully', 'variant' => $variant], 200);
     }

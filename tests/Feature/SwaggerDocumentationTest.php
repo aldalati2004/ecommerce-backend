@@ -49,6 +49,16 @@ class SwaggerDocumentationTest extends TestCase
         $this->assertSame('readOrderNotification', $paths['/api/notifications/{id}/read']['patch']['operationId']);
         $this->assertSame('readAllOrderNotifications', $paths['/api/notifications/read-all']['patch']['operationId']);
         $this->assertSame('quoteCheckout', $paths['/api/checkout/quote']['get']['operationId']);
+        $address = collect($paths['/api/checkout/quote']['get']['parameters'])->firstWhere('name', 'address_id');
+        $this->assertFalse($address['required']);
+        $quote = $spec['components']['schemas']['ReviewedUserSaleOrdersQuote']['properties'];
+        $this->assertSame('string', $quote['address_token']['type']);
+        $this->assertSame('object', $quote['reviewed_address']['type']);
+        foreach (['/api/saleOrder', '/api/sham-cash/checkout'] as $endpoint) {
+            $schema = $paths[$endpoint]['post']['requestBody']['content']['application/json']['schema'];
+            $this->assertSame('string', $schema['properties']['expected_address_token']['type']);
+            $this->assertNotContains('expected_address_token', $schema['required']);
+        }
         $this->assertSame('updateOrderShipment', $paths['/api/saleOrder/{id}/shipment']['patch']['operationId']);
         $this->assertSame('requestOrderReturn', $paths['/api/my-orders/{id}/returns']['post']['operationId']);
         $this->assertSame('updateOrderReturn', $paths['/api/saleOrder/{id}/returns/{returnId}']['patch']['operationId']);
@@ -84,6 +94,10 @@ class SwaggerDocumentationTest extends TestCase
         $submit = $paths['/api/my-orders/{order}/sham-cash/reference']['post'];
         $this->assertSame('submitShamCashReference', $submit['operationId']);
         $this->assertContains('Sham-Cash', $submit['tags']);
+        $reference = $submit['requestBody']['content']['application/json']['schema'];
+        $this->assertSame(['transfer_reference'], $reference['required']);
+        $this->assertTrue($reference['properties']['expected_transfer_reference']['nullable']);
+        $this->assertArrayHasKey(409, $submit['responses']);
         $approval = $confirm['requestBody']['content']['application/json'];
         $this->assertSame(['amount', 'currency_code'], $approval['schema']['required']);
         $this->assertArrayHasKey('transfer_reference', $approval['examples']['sham_cash']['value']);
