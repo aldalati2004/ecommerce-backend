@@ -18,6 +18,7 @@ use App\Models\SaleOrders;
 use App\Models\ShippingMethods;
 use App\Models\User;
 use Database\Seeders\CurrencySeeder;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -147,6 +148,19 @@ trait AuditFixtures
         }
 
         return $order->fresh();
+    }
+
+    protected function auditShamCashOrder(User $buyer, ?string $reference = null): SaleOrders
+    {
+        $order = $this->auditOrder($buyer, ['invoice' => false]);
+        $method = PaymentMethod::withTrashed()->where('code', PaymentMethod::SHAM_CASH)->sole();
+        $order->payment->forceFill([
+            'payment_method_id' => $method->id, 'payment_method_name' => $method->name,
+            'payment_method_code' => PaymentMethod::SHAM_CASH, 'merchant_reference' => (string) Str::uuid(),
+            'transfer_reference' => $reference,
+        ])->save();
+
+        return $order;
     }
 
     protected function auditSeedCurrency(): void

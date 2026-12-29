@@ -165,6 +165,42 @@ class StoreIsolationTest extends TestCase
         $this->getJson('/api/payments', ['X-Branch' => 'main'])->assertForbidden();
     }
 
+    public function test_reviewed_cart_token_is_not_interchangeable_between_stores_or_branches(): void
+    {
+        $this->owner();
+        [$first] = $this->createStore('first');
+        [$second] = $this->createStore('second');
+        [, $variant, $shipping] = $this->catalog($first);
+        [, $otherVariant, $otherShipping] = $this->catalog($second);
+        $branch = $first->branches()->create(['name' => 'West', 'slug' => 'west']);
+        (new inventory(['product_variant_id' => $variant->id, 'quantity' => 20]))
+            ->forceFill(['store_id' => $first->id, 'branch_id' => $branch->id])->save();
+        $customer = User::factory()->create();
+        $address = $customer->address()->create([
+            'address_line' => 'Test street', 'city' => 'City', 'country' => 'Country', 'postal_code' => '0000',
+        ]);
+        Sanctum::actingAs($customer);
+        $original = null;
+        foreach ([['first', 'main', $variant, $shipping], ['first', 'west', $variant, $shipping],
+            ['second', 'main', $otherVariant, $otherShipping]] as [$store, $location, $sku, $method]) {
+            $headers = ['X-Store' => $store, 'X-Branch' => $location];
+            $this->postJson('/api/Cartuser', ['product_variant_id' => $sku->id, 'quantity' => 1], $headers)->assertCreated();
+            $payload = ['address_id' => $address->id, 'shipping_method_id' => $method->id];
+            $token = $this->getJson('/api/checkout/quote?'.http_build_query($payload), $headers)->assertOk()->json('cart_token');
+            $this->assertIsString($token);
+            if ($original === null) {
+                $original = $token;
+                continue;
+            }
+            $this->assertNotSame($original, $token);
+            $this->postJson('/api/saleOrder', $payload + ['expected_cart_token' => $original], $headers)
+                ->assertUnprocessable()->assertJsonValidationErrors('expected_cart_token');
+        }
+        $this->assertDatabaseCount('cart_items', 3);
+        $this->assertDatabaseCount('sale_orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_cart_checkout_and_payment_access_stay_in_the_selected_store(): void
     {
         $owner = $this->owner();

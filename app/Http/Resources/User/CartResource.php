@@ -3,6 +3,7 @@
 namespace App\Http\Resources\User;
 
 use App\Domain\Currency\CurrencyConverter;
+use App\Domain\Orders\CheckoutCartReview;
 use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -46,6 +47,8 @@ class CartResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'cart_token' => $items->isNotEmpty() && $issuesCount === 0
+                ? CheckoutCartReview::token($this->resource, $currency) : null,
             'currency' => $currency->code,
             'item_count' => $items->count(),
             'total_quantity' => $totalQuantity,
@@ -78,6 +81,7 @@ class CartResource extends JsonResource
 
         return [
             'id' => null,
+            'cart_token' => null,
             'currency' => $currency->code,
             'item_count' => 0,
             'total_quantity' => 0,

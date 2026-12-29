@@ -2,16 +2,22 @@
 
 namespace App\Http\Controllers\User;
 
+use App\Domain\Currency\Currency as DisplayCurrency;
+use App\Domain\Currency\CurrencyConverter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Cart\StoreCartRequest;
 use App\Http\Requests\Cart\UpdateCartRequest;
 use App\Http\Resources\User\CartResource;
 use App\Models\Cart;
+use App\Models\Currency;
 use App\Models\inventory;
 use App\Models\productVariant;
 use App\Models\User;
+use Brick\Math\BigDecimal;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use OpenApi\Attributes as OA;
 
 class CartController extends Controller
@@ -96,12 +102,13 @@ class CartController extends Controller
 
     #[OA\Post(
         path: '/api/Cartuser',
-        description: 'Add a product variant to the cart.',
+        description: 'Add units up to current branch stock minus units in this cart. Send expected_unit_price and expected_currency together to check the displayed price against the locked server price after conversion and rounding. Optionally send expected_cart_quantity to reject stale or repeated additions. Legacy requests omitting the checks still enforce stock and use server prices. Adding does not reserve price or inventory.',
         summary: 'Add item to cart',
         security: [['Bearer' => []]],
         tags: ['User - Cart'],
     )]
     #[OA\Parameter(ref: '#/components/parameters/x-locale')]
+    #[OA\Parameter(ref: '#/components/parameters/X-Currency')]
     #[OA\RequestBody(
         content: new OA\MediaType(
             mediaType: 'application/json',
@@ -110,30 +117,20 @@ class CartController extends Controller
                 properties: [
                     new OA\Property(property: 'product_variant_id', type: 'integer', example: 1),
                     new OA\Property(property: 'quantity', type: 'integer', example: 2),
+                    new OA\Property(property: 'expected_unit_price', description: 'Displayed unit amount, without grouping or currency.', type: 'string', pattern: '^\d{1,20}(?:\.\d{1,4})?$', example: '12.50'),
+                    new OA\Property(property: 'expected_currency', description: 'Displayed currency matching X-Currency.', type: 'string', pattern: '^[A-Z]{3}$', example: 'USD'),
+                    new OA\Property(property: 'expected_cart_quantity', description: 'Previous quantity of this variant in the current branch cart, zero for a new line.', type: 'integer', minimum: 0, example: 0),
                 ]
             )
         )
     )]
     #[OA\Response(response: 201, description: 'Cart item created', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserCartStore201'))]
     #[OA\Response(response: 200, description: 'Existing item quantity increased', content: new OA\JsonContent(ref: '#/components/schemas/ReviewedUserCartStore200'))]
-    #[OA\Response(response: 422, description: 'Validation or stock error')]
+    #[OA\Response(response: 422, description: 'Validation or stock error. On price/currency mismatch errors.expected_unit_price is returned, on stale cart quantity errors.expected_cart_quantity. Nothing is added. Refresh before retrying.')]
     public function store(StoreCartRequest $request)
     {
         $user = Auth::user();
         $validated = $request->validated();
-        $variant = productVariant::whereKey(
-            $validated['product_variant_id']
-        )
-            ->whereHas('product', function ($query) {
-                $query->where('is_active', true);
-            })
-            ->first();
-
-        if (! $variant) {
-            return response()->json([
-                'message' => 'This product variant is unavailable or its product is inactive.',
-            ], 422);
-        }
 
         /** @var User $user */
         return DB::transaction(function () use ($user, $validated) {
@@ -143,10 +140,22 @@ class CartController extends Controller
                 $validated['product_variant_id']
             )->lockForUpdate()->first();
 
+            // Same lock order as checkout. A waiting add must read the committed price.
+            $variant = productVariant::whereKey($validated['product_variant_id'])->sharedLock()->first();
+            if (! $variant || ! $variant->product()->where('is_active', true)->sharedLock()->first()) {
+                throw new HttpResponseException(response()->json([
+                    'message' => 'This product variant is unavailable or its product is inactive.',
+                ], 422));
+            }
+
             if (! $inventoryRecord) {
-                return response()->json([
+                throw new HttpResponseException(response()->json([
                     'message' => 'No inventory record found for this product variant',
-                ], 422);
+                ], 422));
+            }
+
+            if (isset($validated['expected_unit_price'])) {
+                $this->checkDisplayedPrice($variant, $validated['expected_unit_price'], $validated['expected_currency']);
             }
 
             $stock = (int) $inventoryRecord->quantity;
@@ -155,15 +164,18 @@ class CartController extends Controller
                 ->first();
 
             $currentQuantity = $cartItem ? (int) $cartItem->quantity : 0;
+            if (isset($validated['expected_cart_quantity']) && $currentQuantity !== (int) $validated['expected_cart_quantity']) {
+                throw ValidationException::withMessages(['expected_cart_quantity' => __('cart.add_quantity_changed')]);
+            }
             $newQuantity = $currentQuantity + (int) $validated['quantity'];
 
             if ($newQuantity > $stock) {
-                return response()->json([
+                throw new HttpResponseException(response()->json([
                     'message' => 'Insufficient stock',
                     'available_stock' => $stock,
                     'quantity_in_cart' => $currentQuantity,
                     'requested_quantity' => (int) $validated['quantity'],
-                ], 422);
+                ], 422));
             }
             if ($cartItem) {
                 $cartItem->increment('quantity', $validated['quantity']);
@@ -187,6 +199,20 @@ class CartController extends Controller
                 'items_count' => $cart->cartitems()->count(),
             ], 201);
         }, 3);
+    }
+
+    private function checkDisplayedPrice(productVariant $variant, string $expected, string $code): void
+    {
+        $converter = app(CurrencyConverter::class);
+        $requested = request()->header('X-Currency') ?? request()->query('currency') ?? $converter->current()->code;
+        // The display cache may predate a rate edit. Lock the store's live currency too.
+        $currency = Currency::where('code', $code)->where('is_active', true)->sharedLock()->first();
+        if (! $currency || ! is_string($requested) || strtoupper($requested) !== $code
+            || $converter->current()->code !== $code
+            || ! $converter->convertDecimal(BigDecimal::of((string) $variant->price), DisplayCurrency::fromModel($currency))
+                ->isEqualTo(BigDecimal::of($expected))) {
+            throw ValidationException::withMessages(['expected_unit_price' => __('cart.add_price_changed')]);
+        }
     }
 
     #[OA\Put(

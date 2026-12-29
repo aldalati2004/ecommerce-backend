@@ -35,6 +35,8 @@ class StoreSaleOrder extends FormRequest
                 'integer',
                 StoreContext::exists('payment_methods')->where('is_active', true)->whereNull('deleted_at'),
             ],
+            'expected_address_token' => ['sometimes', 'required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
+            'expected_cart_token' => ['sometimes', 'required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
             'expected_total' => ['required_with:expected_currency', 'string', 'regex:/\A\d{1,12}(?:\.\d{1,4})?\z/'],
             'expected_currency' => ['required_with:expected_total', 'string', 'regex:/\A[A-Z]{3}\z/'],
         ];

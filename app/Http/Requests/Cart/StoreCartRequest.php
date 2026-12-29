@@ -26,6 +26,9 @@ class StoreCartRequest extends FormRequest
                 'integer',
                 'min:1',
             ],
+            'expected_unit_price' => ['required_with:expected_currency', 'filled', 'string', 'regex:/\A\d{1,20}(?:\.\d{1,4})?\z/'],
+            'expected_currency' => ['required_with:expected_unit_price', 'filled', 'string', 'regex:/\A[A-Z]{3}\z/'],
+            'expected_cart_quantity' => ['sometimes', 'required', 'integer', 'min:0'],
         ];
     }
 }

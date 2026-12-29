@@ -19,6 +19,7 @@ use Brick\Math\BigDecimal;
 use Database\Seeders\CurrencySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
@@ -133,6 +134,87 @@ class CheckoutInventoryTest extends TestCase
         $this->getJson('/api/notifications')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.type', 'order_placed');
         $this->assertDatabaseCount('cart_items', 0);
         $this->assertDatabaseCount('invoices', 0);
+    }
+
+    public static function addressCheckouts(): iterable
+    {
+        yield 'cash' => ['/api/saleOrder'];
+        yield 'Sham Cash' => ['/api/sham-cash/checkout'];
+    }
+
+    private function assertCheckoutUntouched(): void
+    {
+        foreach (['sale_orders', 'sale_order_items', 'payments', 'invoices', 'order_notifications'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+        $this->assertDatabaseCount('cart_items', 1);
+        $this->assertSame(2, (int) CartItems::sole()->quantity);
+        $this->assertSame(10, (int) inventory::sole()->quantity);
+    }
+
+    #[DataProvider('addressCheckouts')]
+    public function test_checkout_blocks_same_address_edited_in_another_tab(string $path): void
+    {
+        $buyer = $this->makeUser();
+        $payload = $this->checkoutPayload($buyer, 2);
+        if ($path === '/api/sham-cash/checkout') {
+            PaymentMethod::where('code', PaymentMethod::SHAM_CASH)->sole()
+                ->forceFill(['is_active' => true, 'qr_path' => 'address-test.png'])->save();
+        } else {
+            $payload['payment_method_id'] = PaymentMethod::where('name', 'cash')->firstOrFail()->id;
+        }
+        $headers = ['X-Currency' => 'USD'];
+        $url = '/api/checkout/quote?shipping_method_id='.$payload['shipping_method_id'].'&address_id='.$payload['address_id'];
+        $quote = $this->getJson($url, $headers)->assertOk()->assertJsonPath('reviewed_address.city', 'city')->json();
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $quote['address_token']);
+        $confirmation = $payload + [
+            'expected_total' => $quote['total'], 'expected_currency' => $quote['currency_code'],
+            'expected_address_token' => $quote['address_token'],
+        ];
+        $other = $this->makeAddress($buyer);
+        $this->postJson($path, ['address_id' => $other->id] + $confirmation, $headers)
+            ->assertUnprocessable()->assertJsonValidationErrors('expected_address_token');
+        $this->assertCheckoutUntouched();
+        $edit = '/api/addressuser/'.$payload['address_id'];
+        foreach (['address_line' => 'New street', 'country' => 'New country', 'postal_code' => '0123', 'city' => 'Updated city'] as $field => $value) {
+            $this->putJson($edit, [$field => $value])->assertOk();
+            $this->postJson($path, $confirmation, $headers)
+                ->assertUnprocessable()->assertJsonValidationErrors('expected_address_token');
+            $this->assertCheckoutUntouched();
+            if ($field !== 'city') {
+                $this->putJson($edit, [$field => $quote['reviewed_address'][$field]])->assertOk();
+            }
+        }
+
+        $new = $this->getJson($url, $headers)->assertOk()->assertJsonPath('reviewed_address.city', 'Updated city')->json();
+        $this->assertNotSame($quote['address_token'], $new['address_token']);
+        $confirmation['expected_address_token'] = $new['address_token'];
+        $order = $this->postJson($path, $confirmation, $headers)->assertOk()->json('order.id');
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('invoices', 0);
+        $this->assertDatabaseCount('cart_items', 0);
+        $this->assertSame(8, (int) inventory::sole()->quantity);
+        $this->putJson($edit, ['city' => 'Later city'])->assertOk();
+        $this->getJson('/api/my-orders/'.$order)->assertOk()->assertJsonPath('address.city', 'Updated city');
+    }
+
+    #[DataProvider('addressCheckouts')]
+    public function test_deleted_or_foreign_address_cannot_be_reviewed_and_deleted_address_cannot_be_confirmed(string $path): void
+    {
+        $payload = $this->checkoutPayload($this->makeUser(), 2);
+        $foreign = $this->makeAddress($this->makeUser());
+        $url = '/api/checkout/quote?shipping_method_id='.$payload['shipping_method_id'];
+        $this->getJson($url)->assertOk()->assertJsonMissingPath('address_token')->assertJsonMissingPath('reviewed_address');
+        $this->getJson($url.'&address_id='.$foreign->id)->assertUnprocessable()->assertJsonValidationErrors('address_id');
+        $url .= '&address_id='.$payload['address_id'];
+        $token = $this->getJson($url)->assertOk()->json('address_token');
+        $this->postJson($path, $payload + ['expected_address_token' => ''])
+            ->assertUnprocessable()->assertJsonValidationErrors('expected_address_token');
+        $this->deleteJson('/api/addressuser/'.$payload['address_id'])->assertOk();
+        $this->getJson($url)->assertUnprocessable()->assertJsonValidationErrors('address_id');
+        $this->postJson($path, $payload + ['expected_address_token' => $token])
+            ->assertUnprocessable()->assertJsonValidationErrors('address_id');
+        $this->assertCheckoutUntouched();
     }
 
     public function test_checkout_returns_422_for_empty_cart(): void
